@@ -1,0 +1,25 @@
+{
+  "name": "persona-monorepo",
+  "private": true,
+  "packageManager": "bun@1.4.0",
+  "workspaces": [
+    "packages/*",
+    "site"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "site": "bun run --cwd site dev",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "bun --filter '*' typecheck",
+    "test": "bun run --cwd packages/persona-avatar test",
+    "build": "bun run --cwd packages/persona-avatar build",
+    "check": "bun run lint && bun run typecheck && bun run test && bun run build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "typescript": "~6.0.3"
+  }
+}

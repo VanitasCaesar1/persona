@@ -1,0 +1,111 @@
+# Persona: a 3D head on a 2D body, driven by one joystick
+
+- **Status:** Proposed 2026-12-08; moved out of tabcn into its own repo 2026-12-09. Not yet reviewed with EGM.
+- **Package:** `persona-avatar`, in `packages/persona-avatar`. Not published yet.
+- **Site:** `site/` (Vite + React, static), deployed to https://vanitascaesar1.github.io/persona/ on every push to `main`.
+
+## Why
+
+Every AI product ships with the same glowing orb. The owner shared [a clip from alanomrv on X](https://x.com/alanomrv/status/2130294575193641092): an assistant with a **3D head and a 2D body, both driven by one joystick**, made in Rive. It started inside tabcn and became its own project once it outgrew a tab-bar library.
+
+The first build was drawn from the one-line description alone (X would not serve the page) and came out as a cartoon with a face. It was wrong; this document describes the rebuild from the clip.
+
+## The reference, measured
+
+From the 1600 × 1080 clip (the last seconds show Rive's editor):
+
+- **A faceless mannequin on white.** An egg-shaped head with a pointed chin, 318 wide and 455 tall, then a long neck and sloped shoulders (830 wide) that fade into the page. No nose, mouth, ears or hair.
+- **Colour is a soft gradient, shading 0.** The head runs mauve at the crown, coral at the eyes, orange, then yellow at the chin, with a pale rim round its edge. The neck is orange with light along its edges. The chest is lavender at the shoulders, periwinkle below, sage in the middle, and fades out at the bottom.
+- **Two glowing white eyes**, 48 × 62 and 133 apart, a little below the head's middle. A blink turns each into a thin bar. Left and right blink separately (`lEyeBlink` 55, `rEyeBlink` 78 in the editor); there is a `smileEyes` and a `glow` (75) with a `glowWidth` (50).
+- **A mesh head.** `segments` 32, `perspective` 1500. It turns with the stick; the chin swings sideways, the far eye is squashed against the edge and the neck leans after it. The body is flat and only shifts.
+- **The joystick** is a small dark pad with a glowing dot.
+
+## Decision
+
+### 1. Not Rive
+
+A Rive animation is a `.riv` file authored in Rive's editor, played by `rive-react-native` (a dev build, so not Expo Go). The owner chose to build it in code: Reanimated driving Skia (`@shopify/react-native-skia`, in Expo Go) on React Native, and SVG with Motion on the web. No `.riv`, no native module of our own. Skia was chosen over `react-native-svg` for its GPU blur, alpha masks and gradients, which the ethereal look leans on; `react-native-svg`'s filters draw on the CPU.
+
+### 2. The head is a real 3D head, drawn flat
+
+The head is an ellipse above its middle, tapering below it to a rounded point, with the chin pushed forward of the skull. That last part matters: a plain solid of revolution looks the same from every side, so turning it moved only the eyes (the first rebuild's mistake). With the chin in front, a turn swings it sideways, as in the clip. On every frame its points are turned by yaw (up to 30°), pitch and roll about the top of the neck, projected with perspective 1500, and the head's outline is the hull of those points, its corners rounded (Chaikin) so the chin never kinks. A turn also rolls the head a little, so the chin leads, as in the clip, and slides it 40 units over the neck. The eyes are pills placed on the surface by longitude and height, so they slide, squash and slip round the edge as it turns.
+
+The body is flat: the neck and shoulders are one shape that shifts, leans, breathes and rises with the stick. The neck's top follows the head.
+
+The gradients are in the shape's own units, so the colours travel with it. The whole drawing is painted through an alpha mask that eases the chest out to nothing (`MASK` and the `fade` gradient), so it melts into whatever is behind it: a white page, a dark one, a photo.
+
+### 3. Expressions
+
+The clip's Rive panel has `lEyeBlink`, `rEyeBlink`, `smileEyes`, `glow` and `glowWidth`. An earlier build took the last three as separate 0 to 1 props; that gave a smile and not much else, and the owner asked for better controls and expressions. Now `Persona` takes one `expression`: a built-in name or a `FacePose`.
+
+A `FacePose` is a few numbers per eye and a few for the face:
+
+| Field            | Does                                                                                                                    |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `open`, `size`   | Per eye: how tall (above 1 wide open) and how big.                                                                      |
+| `smile`          | Per eye: the eye bends into a thick arch with rounded ends.                                                             |
+| `inner`, `outer` | Per eye: a straight lid cuts the top off, lower toward the nose (cross) or the outer corner (sad).                      |
+| `flat`           | Per eye: a level lid (sleepy, sceptical). The lid never goes below the eye's bottom.                                    |
+| `glow`           | The light round the eyes and on the face.                                                                               |
+| `tilt`, `nod`    | Head roll and pitch, added to the stick's.                                                                              |
+| `lookX`, `lookY` | Where the eyes look within the face, added to the stick's.                                                              |
+| `pulse`, `rate`  | A pulse of glow, eye size and a tiny nod, at `rate` per second. Two sines out of step, so a fast pulse reads as speech. |
+
+Ten built in: `neutral`, `happy`, `surprised`, `sad`, `annoyed`, `sleepy`, `curious` (one eye wide, one half shut), and an assistant's `thinking` (looking up and away, slow pulse), `listening` and `speaking` (fast pulse). A change blends from wherever the face is to the new pose on its own spring (230/21, a touch of overshoot). The pulse's clock advances at the blended rate, so a change of rate never jumps. `blinkLeft` and `blinkRight` stay as 0 to 1 values for winks, on top of any expression.
+
+The eyes also slide ahead of the head by up to 0.26 radians when the stick moves fast, so they get there first.
+
+### 3a. The look
+
+Kept to the clip: no outlines anywhere. The head's edge melts into a pale tint (a radial gradient), the chin's yellow climbs a little up the jaw, a coral light on the face follows the eyes (a patch of the head's surface, clamped to the side that faces us), and each eye has its own soft oval of light, blurred. The body's fills are blurred a little (σ 1.5) and its edge light is one inset stroke blurred hard (σ 9): a glow along the neck and shoulders that dies out by the chest, never a line.
+
+### 3b. Ethereal
+
+The owner asked for it to feel ethereal. Four things, all in the shared scene so both renderers get them:
+
+- **An aura:** an oval of eased radial light behind the head, centred low on the face so it fades out inside the drawing. Coral-pink on a light page; violet on a dark one, where coral turns maroon.
+- **Drift:** an idle clock (`drift`, in seconds) floats the head 6 units every 6.4 s and sways it on a 9.7 s cycle, out of step so it never visibly repeats.
+- **Motes:** six specks of light rise past the head in their own lanes and clocks, swelling in and shrinking away, always outside its outline.
+- **The mask fade** above, so it dissolves instead of ending.
+
+The idle clock stops when `idle` is off or motion is reduced.
+
+### 4. One joystick, three speeds
+
+The input is two numbers, `x` and `y`, each −1 to 1 (right and down are positive). Three springs follow them at different speeds:
+
+| Layer | Spring                   | Does                                                                          |
+| ----- | ------------------------ | ----------------------------------------------------------------------------- |
+| Eyes  | stiff, critically damped | Slide across the face ahead of the head.                                      |
+| Head  | medium, slight overshoot | Yaw up to 30°, pitch 21° up and 16° down, a chin-leading roll.                |
+| Body  | soft, overshoots         | Shifts, tilts and breathes. The neck is pulled between the head and the body. |
+
+At rest it breathes, blinks and drifts. Reduce motion turns all of it off; the springs stay, since the person is causing them.
+
+### 5. Public API
+
+The same names on both entries:
+
+- `Persona`: draws it. Takes `x` and `y`, `expression`, and `blinkLeft`/`blinkRight` (Reanimated `SharedValue<number>` on React Native, Motion `MotionValue<number>` on the web), so it can be driven by the joystick, a scroll position, a gyroscope or a mouse.
+- `PersonaJoystick`: the dark pad and glowing dot. Writes `x` and `y`. The dot springs back to centre. Screen readers adjust it. Haptic tick at the edge on a phone; arrow keys on the web.
+- `PersonaStage`: both, with their own values.
+- `EXPRESSIONS`, `EXPRESSION_NAMES`, `mixFace`, and the types `PersonaExpression`, `FacePose`, `EyePose`.
+- `lightPalette`, `darkPalette`, `PersonaPalette`.
+
+### 6. Layout in the package
+
+`src/core/` is pure TypeScript both entries use: `scene.ts` turns the stick (as the eyes, head and body see it), the blinks, the blended expression, the pulse's phase and `breath` into path strings (`computeScene`); `layers()` and `gradients()` say how they are painted. `expressions.ts` holds the poses and `mixFace`. The renderers only map those lists to elements. Every function carries a `'worklet'` directive, so Reanimated can call it on the UI thread; on the web it is a plain function.
+
+### 7. Not built
+
+- A real Rive file, or a `.riv` export.
+- `glowWidth`: the halo's width is fixed; only its strength is a control.
+- A mouth. The clip's head has none, and the expressions are all in the eyes and the head's tilt.
+- Speech and lip sync, and more than one character.
+- A native example app; the site's live demo is the web build.
+
+## Verification
+
+- `bun run check`: Biome, `tsc` on the package and the site, 25 scene tests (`bun test`: finite paths over the whole stick range and every expression, symmetry, the turn and slide, the chin leading, pitch, blinks and winks, the happy arch, wide and lidded eyes, lid slants, tilt and nod, the pulse, the blend, edge light inside the body, blooms round the eyes, both eyes on the face at a full turn, blur runs, eyes leading and the body lagging, breathing, drift, motes, the aura, and the mask fade), and the package build (bob).
+- Web: the site built and driven in headless WebKit (Playwright) at desktop and phone sizes, light and dark, with no console errors and no sideways scroll.
+- React Native: the Skia renderer type-checks and its worklets compile. **Not yet run on a simulator or phone**, and Android is untried. Check first: animated `SkPath` props, radial gradients on the non-square head and body, and blur cost per frame.
