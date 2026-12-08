@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { type KeyboardEvent, type PointerEvent, useEffect, useRef } from 'react';
+import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
 import { fieldHex, fieldPlace, paintField } from './colour';
 import type { Picks } from './store';
 
@@ -20,15 +20,32 @@ interface FieldProps {
 
 const SIZE = 232;
 const HANDLE = 30;
+/** A handle's centre travels to the rim, so the colour under it is the colour it picks. */
+const RADIUS = SIZE / 2;
+
+interface Place {
+  angle: number;
+  reach: number;
+}
 
 /**
  * A round field of colour: hue round the edge, grey in the middle, all at one tone. A handle for
  * each part of the figure; drag one, or press anywhere on the field to send the chosen one there.
+ *
+ * Where a handle sits is where it was put, not worked back out from its colour: a colour the
+ * screen can't show is pulled in toward grey, and its hex is rounded, so reading the place back
+ * from the hex made the handle jump while it was dragged.
  */
 export function ColourField({ shown, picked, active, tone, onActive, onPick }: FieldProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pad = useRef<HTMLDivElement>(null);
-  const dragging = useRef<Part | null>(null);
+  const [held, setHeld] = useState<Part | null>(null);
+  /** The place each handle was last put, with the colour it gave then. */
+  const [places, setPlaces] = useState<Partial<Record<Part, Place & { hex: string }>>>({});
+  /** Pointer to handle centre, from where the handle was grabbed. */
+  const grab = useRef({ x: 0, y: 0 });
+  const frame = useRef(0);
+  const latest = useRef<{ part: Part; hex: string } | null>(null);
 
   useEffect(() => {
     const c = canvas.current;
@@ -42,27 +59,62 @@ export function ColourField({ shown, picked, active, tone, onActive, onPick }: F
     ctx.putImageData(image, 0, 0);
   }, [tone]);
 
-  const placeAt = (event: PointerEvent) => {
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  /** Where a handle is: where it was put, while held or while its colour is still the one that gave; else read from its colour. */
+  const placeOf = (part: Part): Place => {
+    const put = places[part];
+    // Held, a handle is where it was put: the figure takes its colour a frame later.
+    if (put && (part === held || put.hex === shown[part])) return put;
+    return fieldPlace(shown[part]);
+  };
+
+  const placeAt = (event: PointerEvent): Place | null => {
     const box = pad.current?.getBoundingClientRect();
     if (!box) return null;
-    const dx = event.clientX - (box.left + box.width / 2);
-    const dy = event.clientY - (box.top + box.height / 2);
+    const dx = event.clientX + grab.current.x - (box.left + box.width / 2);
+    const dy = event.clientY + grab.current.y - (box.top + box.height / 2);
     return {
       angle: (Math.atan2(dx, -dy) * 180) / Math.PI,
-      reach: Math.min(1, Math.hypot(dx, dy) / (box.width / 2)),
+      reach: Math.min(1, Math.hypot(dx, dy) / ((box.width / SIZE) * RADIUS)),
     };
+  };
+
+  /** Puts a handle somewhere: it moves at once; the figure takes the colour once a frame. */
+  const put = (part: Part, place: Place) => {
+    const hex = fieldHex(place.angle, place.reach, tone);
+    setPlaces((all) => ({ ...all, [part]: { ...place, hex } }));
+    latest.current = { part, hex };
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      const next = latest.current;
+      if (next) onPick(next.part, next.hex);
+    });
   };
 
   const move = (part: Part, event: PointerEvent) => {
     const at = placeAt(event);
-    if (at) onPick(part, fieldHex(at.angle, at.reach, tone));
+    if (at) put(part, at);
+  };
+
+  const release = () => {
+    // The last colour lands now, so the handle doesn't fall back while it waits for a frame.
+    if (frame.current) {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      const next = latest.current;
+      if (next) onPick(next.part, next.hex);
+    }
+    setHeld(null);
+    grab.current = { x: 0, y: 0 };
   };
 
   const keys = (part: Part) => (event: KeyboardEvent) => {
-    const { angle, reach } = fieldPlace(shown[part]);
+    const { angle, reach } = placeOf(part);
     const turn = event.shiftKey ? 15 : 4;
     const step = event.shiftKey ? 0.15 : 0.05;
-    let next: { angle: number; reach: number } | null = null;
+    let next: Place | null = null;
     if (event.key === 'ArrowLeft') next = { angle: angle - turn, reach };
     if (event.key === 'ArrowRight') next = { angle: angle + turn, reach };
     if (event.key === 'ArrowUp') next = { angle, reach: Math.min(1, reach + step) };
@@ -74,7 +126,7 @@ export function ColourField({ shown, picked, active, tone, onActive, onPick }: F
     }
     if (!next) return;
     event.preventDefault();
-    onPick(part, fieldHex(next.angle, next.reach, tone));
+    put(part, next);
   };
 
   return (
@@ -83,30 +135,41 @@ export function ColourField({ shown, picked, active, tone, onActive, onPick }: F
       ref={pad}
       style={{ width: SIZE, height: SIZE }}
       onPointerDown={(event) => {
-        if ((event.target as HTMLElement).closest('.field-handle')) return;
+        if (event.button !== 0) return;
         event.preventDefault();
-        dragging.current = active;
+        const handle = (event.target as HTMLElement).closest<HTMLElement>('.field-handle');
+        const part = (handle?.dataset.part as Part | undefined) ?? active;
+        if (handle) {
+          // Keep the handle where it was under the finger: no jump to centre it.
+          const box = handle.getBoundingClientRect();
+          grab.current = {
+            x: box.left + box.width / 2 - event.clientX,
+            y: box.top + box.height / 2 - event.clientY,
+          };
+          onActive(part);
+        } else {
+          grab.current = { x: 0, y: 0 };
+        }
+        setHeld(part);
         event.currentTarget.setPointerCapture(event.pointerId);
-        move(active, event);
+        if (!handle) move(part, event);
       }}
       onPointerMove={(event) => {
-        if (dragging.current) move(dragging.current, event);
+        if (held) move(held, event);
       }}
-      onPointerUp={() => {
-        dragging.current = null;
-      }}
-      onPointerCancel={() => {
-        dragging.current = null;
-      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onLostPointerCapture={release}
     >
       <canvas ref={canvas} className="field-paint" aria-hidden />
       <span className="field-sheen" aria-hidden />
       {PARTS.map((part) => {
-        const { angle, reach } = fieldPlace(shown[part]);
+        const { angle, reach } = placeOf(part);
         const r = (angle * Math.PI) / 180;
-        const x = SIZE / 2 + Math.sin(r) * reach * (SIZE / 2 - HANDLE / 2 - 4);
-        const y = SIZE / 2 - Math.cos(r) * reach * (SIZE / 2 - HANDLE / 2 - 4);
+        const x = SIZE / 2 + Math.sin(r) * reach * RADIUS;
+        const y = SIZE / 2 - Math.cos(r) * reach * RADIUS;
         const on = part === active;
+        const dragged = part === held;
         return (
           <motion.button
             key={part}
@@ -114,17 +177,21 @@ export function ColourField({ shown, picked, active, tone, onActive, onPick }: F
             className="field-handle"
             data-part={part}
             data-picked={picked[part] || undefined}
+            data-held={dragged || undefined}
             aria-label={`${PART_NAME[part]} colour, ${picked[part] ? shown[part] : 'default'}. Arrows move it, Delete resets it.`}
             aria-pressed={on}
-            style={{ background: shown[part], zIndex: on ? 3 : 2 }}
+            style={{ background: shown[part], zIndex: dragged ? 4 : on ? 3 : 2 }}
             initial={false}
-            animate={{ left: x - HANDLE / 2, top: y - HANDLE / 2, scale: on ? 1.12 : 0.86 }}
-            transition={{ type: 'spring', stiffness: 700, damping: 40 }}
-            onPointerDown={(event) => {
-              event.preventDefault();
-              onActive(part);
-              dragging.current = part;
-              pad.current?.setPointerCapture(event.pointerId);
+            animate={{
+              left: x - HANDLE / 2,
+              top: y - HANDLE / 2,
+              scale: dragged ? 1.2 : on ? 1.12 : 0.86,
+            }}
+            // Held, the handle is under the finger at once; let go or moved by keys, it glides.
+            transition={{
+              left: dragged ? { duration: 0 } : SPRING,
+              top: dragged ? { duration: 0 } : SPRING,
+              scale: SPRING,
             }}
             onFocus={() => onActive(part)}
             onKeyDown={keys(part)}
@@ -136,6 +203,8 @@ export function ColourField({ shown, picked, active, tone, onActive, onPick }: F
     </div>
   );
 }
+
+const SPRING = { type: 'spring', stiffness: 700, damping: 40 } as const;
 
 /** A tiny drawing of each part: the head, the shoulders, the haze. */
 export function PartGlyph({ part }: { part: Part }) {
