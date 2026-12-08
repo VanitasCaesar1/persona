@@ -23,6 +23,10 @@ function angleOf(index: number) {
   return -DIAL.sweep / 2 + (index * DIAL.sweep) / (EXPRESSION_NAMES.length - 1);
 }
 
+function title(name: string) {
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
 function place(angle: number, radius: number) {
   const r = (angle * Math.PI) / 180;
   return { x: Math.sin(r) * radius, y: -Math.cos(r) * radius };
@@ -104,22 +108,25 @@ export function Dial({ expression, onPick, follow, onFollow, children }: DialPro
         {EXPRESSION_NAMES.map((name, i) => {
           const a = angleOf(i);
           const at = place(a, DIAL.ring);
-          const label = place(a, 50);
+          const out = place(a, 1);
+          const on = expression === name;
+          // Choosing the lit one again goes back to neutral, so its label says so.
+          const back = on && name !== 'neutral';
           return (
             <button
               key={name}
               type="button"
               className="dial-face"
-              aria-pressed={expression === name}
+              aria-pressed={on}
               aria-label={name}
-              data-label={name}
-              data-key={KEYS[i]}
+              data-label={back ? 'Back to neutral' : title(name)}
+              data-key={back ? 'Esc' : KEYS[i]}
               style={
                 {
                   left: half + at.x - 20,
                   top: half + at.y - 20,
-                  '--lx': `${label.x}px`,
-                  '--ly': `${label.y}px`,
+                  '--ux': out.x.toFixed(3),
+                  '--uy': out.y.toFixed(3),
                 } as CSSProperties
               }
               onClick={() => onPick(name)}
@@ -141,8 +148,8 @@ export function Dial({ expression, onPick, follow, onFollow, children }: DialPro
           {
             left: half + followAt.x - 16,
             top: half + followAt.y - 16,
-            '--lx': '0px',
-            '--ly': '40px',
+            '--ux': 0,
+            '--uy': 1,
           } as CSSProperties
         }
         onClick={onFollow}

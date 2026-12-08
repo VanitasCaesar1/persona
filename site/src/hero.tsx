@@ -122,7 +122,19 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
     };
   }, []);
 
-  // Keyboard: 1 to 0 pick an expression, Q and E wink, WASD steer the stick, F follows.
+  // Picking the expression already showing goes back to neutral, the default.
+  const current = useRef(expression);
+  current.current = expression;
+  const choose = useCallback(
+    (name: PersonaExpression) => {
+      onTakeOver();
+      onExpression(name === current.current && name !== 'neutral' ? 'neutral' : name);
+    },
+    [onExpression, onTakeOver],
+  );
+
+  // Keyboard: 1 to 0 pick an expression, Esc goes back to neutral, Q and E wink, WASD steer the
+  // stick, F follows.
   useEffect(() => {
     if (!matchMedia('(pointer: fine)').matches) return;
     const typing = (event: KeyboardEvent) => {
@@ -155,9 +167,10 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
       const index = SHORTCUTS.indexOf(key);
       if (index >= 0) {
         const name = EXPRESSION_NAMES[index];
-        if (!name) return;
+        if (name) choose(name);
+      } else if (key === 'escape') {
         onTakeOver();
-        onExpression(name);
+        onExpression('neutral');
       } else if (key === 'q') wink(blinkLeft);
       else if (key === 'e') wink(blinkRight);
       else if (key === 'f') setFollow((on) => !on);
@@ -173,7 +186,7 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
-  }, [onExpression, onTakeOver, wink, blinkLeft, blinkRight]);
+  }, [choose, onExpression, onTakeOver, wink, blinkLeft, blinkRight]);
 
   return (
     <section className="hero" aria-label="Persona, live">
@@ -232,10 +245,7 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
 
         <Dial
           expression={expression}
-          onPick={(name) => {
-            onTakeOver();
-            onExpression(name);
-          }}
+          onPick={choose}
           follow={follow}
           onFollow={() => setFollow((on) => !on)}
         >
@@ -285,6 +295,9 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
         </span>
         <span>
           <kbd>F</kbd> follow
+        </span>
+        <span>
+          <kbd>Esc</kbd> neutral
         </span>
       </p>
     </section>
