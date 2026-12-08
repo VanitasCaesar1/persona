@@ -24,8 +24,8 @@
   --sans: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --bubble: rgba(255, 255, 255, 0.9);
-  --orb-ink: #4b3be0;
-  --orb-glow: rgba(110, 100, 255, 0.35);
+  --blob-ink: #4b3be0;
+  --blob-glow: rgba(110, 100, 255, 0.35);
   --head-ink: #e0475c;
   --body-ink: #6f5fd8;
   --tok-string: #b26a00;
@@ -60,8 +60,8 @@
     --groove: linear-gradient(180deg, #08070c, #121019);
     --groove-lip: rgba(255, 255, 255, 0.09);
     --bubble: rgba(30, 27, 44, 0.9);
-    --orb-ink: #b8b4ff;
-    --orb-glow: rgba(120, 110, 255, 0.5);
+    --blob-ink: #b8b4ff;
+    --blob-glow: rgba(120, 110, 255, 0.5);
     --head-ink: #ff7d8c;
     --body-ink: #a898ff;
     --tok-string: #f2b56b;
@@ -95,8 +95,8 @@
   --groove: linear-gradient(180deg, #08070c, #121019);
   --groove-lip: rgba(255, 255, 255, 0.09);
   --bubble: rgba(30, 27, 44, 0.9);
-  --orb-ink: #b8b4ff;
-  --orb-glow: rgba(120, 110, 255, 0.5);
+  --blob-ink: #b8b4ff;
+  --blob-glow: rgba(120, 110, 255, 0.5);
   --head-ink: #ff7d8c;
   --body-ink: #a898ff;
   --tok-string: #f2b56b;
@@ -939,7 +939,7 @@ kbd {
   translate: -50% 0;
 }
 
-/* The pitch, told by scrolling: the orb fills the screen, then dissolves into a face. */
+/* The pitch, told by scrolling: the blob fills the screen, then dissolves into a face. */
 .pitch-scene {
   position: relative;
   height: 320svh;
@@ -974,8 +974,8 @@ kbd {
 }
 
 .glow-word {
-  color: var(--orb-ink);
-  text-shadow: 0 0 0.5em var(--orb-glow);
+  color: var(--blob-ink);
+  text-shadow: 0 0 0.5em var(--blob-glow);
 }
 
 .pitch-centre {
@@ -986,24 +986,148 @@ kbd {
   min-height: 0;
 }
 
-/* The orb every assistant ships. */
-.big-orb {
-  position: absolute;
-  width: min(44svh, 420px, 76vw);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, #f4f4ff, #9a97ff 30%, #4c3df0 62%, #1a1268);
-  box-shadow:
-    0 0 120px 24px var(--orb-glow),
-    inset -24px -36px 70px rgba(12, 4, 60, 0.55);
-  animation: orb-breathe 4.2s ease-in-out infinite;
+/* The blob every assistant ships: it changes shape, its colours swirl inside, its glow breathes. */
+@property --blob-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
 }
 
-@keyframes orb-breathe {
+.big-blob {
+  position: absolute;
+  display: grid;
+  width: min(44svh, 420px, 76vw);
+  aspect-ratio: 1;
+}
+
+.big-blob > span {
+  grid-area: 1 / 1;
+  border-radius: 47% 53% 58% 42% / 44% 50% 50% 56%;
+  animation: blob-shape 9s ease-in-out infinite;
+}
+
+.big-blob > .blob-glow {
+  background: var(--blob-glow);
+  filter: blur(70px);
+  animation:
+    blob-shape 9s ease-in-out infinite,
+    blob-breathe 4.2s ease-in-out infinite;
+}
+
+.big-blob > .blob-body {
+  position: relative;
+  overflow: hidden;
+  background: #5b4cff;
+  isolation: isolate;
+}
+
+/* The colours turn round inside it, blurred so they flow into each other with no seam. */
+.blob-body::before {
+  position: absolute;
+  inset: -30%;
+  z-index: -1;
+  content: "";
+  background: conic-gradient(
+    from var(--blob-turn) at 50% 50%,
+    #5b4cff,
+    #2fb5ff,
+    #8ef0ff,
+    #ff6fae,
+    #a46bff,
+    #5b4cff
+  );
+  filter: blur(40px);
+  animation: blob-turn 12s linear infinite;
+}
+
+/* Soft lights that drift through it, so the colour moves like liquid, not like a wheel. */
+.blob-body i {
+  position: absolute;
+  width: 62%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(28px);
+  mix-blend-mode: screen;
+  animation: blob-drift 11s ease-in-out infinite;
+}
+
+.blob-body i:nth-child(1) {
+  top: -8%;
+  left: -6%;
+  background: #ff8ad0;
+}
+
+.blob-body i:nth-child(2) {
+  right: -10%;
+  bottom: -4%;
+  background: #4fd8ff;
+  animation-duration: 13s;
+  animation-direction: reverse;
+}
+
+.blob-body i:nth-child(3) {
+  top: 30%;
+  left: 26%;
+  width: 44%;
+  background: #ffffff;
+  opacity: 0.3;
+  animation-duration: 8s;
+  animation-delay: -3s;
+}
+
+/* Its shading: light from the top left, a deep edge at the bottom right. */
+.blob-body::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+  background: radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.55), transparent 28%);
+  box-shadow:
+    inset -26px -38px 70px rgba(18, 6, 70, 0.5),
+    inset 12px 16px 34px rgba(255, 255, 255, 0.25);
+}
+
+@keyframes blob-shape {
+  0%,
+  100% {
+    border-radius: 47% 53% 58% 42% / 44% 50% 50% 56%;
+    transform: rotate(0deg) scale(1);
+  }
+  33% {
+    border-radius: 60% 40% 46% 54% / 56% 60% 40% 44%;
+    transform: rotate(9deg) scale(1.04, 0.97);
+  }
+  66% {
+    border-radius: 40% 60% 55% 45% / 47% 40% 60% 53%;
+    transform: rotate(-7deg) scale(0.97, 1.04);
+  }
+}
+
+@keyframes blob-turn {
+  to {
+    --blob-turn: 360deg;
+  }
+}
+
+@keyframes blob-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
   50% {
-    box-shadow:
-      0 0 170px 44px var(--orb-glow),
-      inset -24px -36px 70px rgba(12, 4, 60, 0.55);
+    transform: translate(38%, 30%) scale(1.25);
+  }
+}
+
+@keyframes blob-breathe {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(1.02);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.16);
   }
 }
 

@@ -6,7 +6,7 @@
 
 ## Why
 
-Every AI product ships with the same glowing orb. The owner shared [a clip from alanomrv on X](https://x.com/alanomrv/status/2130294575193641092): an assistant with a **3D head and a 2D body, both driven by one joystick**, made in Rive. It started inside tabcn and became its own project once it outgrew a tab-bar library.
+Every AI product ships with the same glowing blob; Persona is the next step after it. The owner shared [a clip from alanomrv on X](https://x.com/alanomrv/status/2130294575193641092): an assistant with a **3D head and a 2D body, both driven by one joystick**, made in Rive. It started inside tabcn and became its own project once it outgrew a tab-bar library.
 
 The first build was drawn from the one-line description alone (X would not serve the page) and came out as a cartoon with a face. It was wrong; this document describes the rebuild from the clip.
 

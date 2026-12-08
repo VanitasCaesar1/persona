@@ -9,7 +9,7 @@
   <a href="https://vanitascaesar1.github.io/persona/"><b>Try it live →</b></a>
 </p>
 
-Every AI ships the same glowing orb. Persona gives yours a head that turns in real 3D, eyes that feel, and a body that breathes. One joystick steers it, ten expressions colour it, four states (loading, a ping, asleep, alert) move on their own, and left alone it floats inside a soft aura with motes of light drifting past. It is drawn in code: Skia on React Native (works in Expo Go), SVG and Motion on the web. No Rive file, no native module of its own.
+Every AI ships the same glowing blob. Persona is the next step: it gives yours a head that turns in real 3D, eyes that feel, and a body that breathes. One joystick steers it, ten expressions colour it, four states (loading, a ping, asleep, alert) move on their own, and left alone it floats inside a soft aura with motes of light drifting past. It is drawn in code: Skia on React Native (works in Expo Go), SVG and Motion on the web. No Rive file, no native module of its own.
 
 ```sh
 npx expo install persona-avatar react-native-reanimated react-native-gesture-handler @shopify/react-native-skia expo-haptics

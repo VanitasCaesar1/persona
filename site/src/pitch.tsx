@@ -11,8 +11,8 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { CopyCommand } from './code';
 
 /**
- * The pitch, told by scrolling: the orb every assistant ships fills the screen, then dissolves
- * into a face. With reduced motion it is one still screen with both.
+ * The pitch, told by scrolling: the blob every assistant ships fills the screen, then dissolves
+ * into a face, the next step after it. With reduced motion it is one still screen with both.
  */
 export function Pitch({ palette, repo }: { palette: PersonaPalette; repo: string }) {
   const reduced = useReducedMotion();
@@ -46,9 +46,9 @@ export function Pitch({ palette, repo }: { palette: PersonaPalette; repo: string
     return () => window.removeEventListener('pointermove', move);
   }, [x, y]);
 
-  const orbScale = useTransform(p, [0, 0.3, 0.5], [1, 1.08, 0.2]);
-  const orbOpacity = useTransform(p, [0.32, 0.5], [1, 0]);
-  const orbBlur = useTransform(p, [0.3, 0.5], ['blur(0px)', 'blur(24px)']);
+  const blobScale = useTransform(p, [0, 0.3, 0.5], [1, 1.08, 0.2]);
+  const blobOpacity = useTransform(p, [0.32, 0.5], [1, 0]);
+  const blobBlur = useTransform(p, [0.3, 0.5], ['blur(0px)', 'blur(24px)']);
   const faceOpacity = useTransform(p, [0.38, 0.56], [0, 1]);
   const faceScale = useTransform(p, [0.38, 0.6], [0.7, 1]);
   const faceBlur = useTransform(p, [0.38, 0.56], ['blur(24px)', 'blur(0px)']);
@@ -64,7 +64,7 @@ export function Pitch({ palette, repo }: { palette: PersonaPalette; repo: string
       <section className="pitch-still" aria-labelledby="pitch">
         <Persona x={x} y={y} expression="happy" size={size * 0.8} palette={palette} />
         <h2 id="pitch">
-          Every AI ships the same glowing orb. <em>Give yours a face.</em>
+          Every AI ships the same glowing blob. <em>Give yours a face.</em>
         </h2>
         <Rest repo={repo} />
       </section>
@@ -76,7 +76,7 @@ export function Pitch({ palette, repo }: { palette: PersonaPalette; repo: string
       <div className="pitch-stage">
         <h2 id="pitch" className="pitch-lines">
           <Line opacity={lineOne} y={lineOneY}>
-            Every AI ships the same <span className="glow-word">glowing orb.</span>
+            Every AI ships the same <span className="glow-word">glowing blob.</span>
           </Line>
           <Line opacity={lineTwo} y={lineTwoY}>
             <em>Give yours a face.</em>
@@ -85,10 +85,17 @@ export function Pitch({ palette, repo }: { palette: PersonaPalette; repo: string
 
         <div className="pitch-centre">
           <motion.div
-            className="big-orb"
-            style={{ scale: orbScale, opacity: orbOpacity, filter: orbBlur }}
+            className="big-blob"
+            style={{ scale: blobScale, opacity: blobOpacity, filter: blobBlur }}
             aria-hidden
-          />
+          >
+            <span className="blob-glow" />
+            <span className="blob-body">
+              <i />
+              <i />
+              <i />
+            </span>
+          </motion.div>
           <motion.div
             className="pitch-face"
             style={{ opacity: faceOpacity, scale: faceScale, filter: faceBlur }}
