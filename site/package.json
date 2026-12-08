@@ -9,6 +9,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "gifenc": "1.0.3",
+    "mediabunny": "1.66.5",
     "motion": "^13.5.1",
     "persona-avatar": "workspace:*",
     "react": "19.3.0",

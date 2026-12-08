@@ -1,5 +1,9 @@
 import { motion } from 'motion/react';
 import { EXPRESSION_NAMES, type PersonaExpression } from 'persona-avatar/web';
+
+/** The dial holds the ten moods, one per number key; the states with motion live in the studio. */
+export const MOODS = EXPRESSION_NAMES.slice(0, 10);
+
 import type { CSSProperties, ReactNode } from 'react';
 import { Eyes } from './eyes';
 
@@ -20,7 +24,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
 
 /** Degrees clockwise from the top. */
 function angleOf(index: number) {
-  return -DIAL.sweep / 2 + (index * DIAL.sweep) / (EXPRESSION_NAMES.length - 1);
+  return -DIAL.sweep / 2 + (index * DIAL.sweep) / (MOODS.length - 1);
 }
 
 function title(name: string) {
@@ -35,7 +39,7 @@ function place(angle: number, radius: number) {
 /** Bezel ticks: a long one at each expression, short ones between, none across the gap. */
 const TICKS = (() => {
   const out: { a: number; major: boolean }[] = [];
-  const step = DIAL.sweep / (EXPRESSION_NAMES.length - 1) / 4;
+  const step = DIAL.sweep / (MOODS.length - 1) / 4;
   for (let a = -DIAL.sweep / 2; a <= DIAL.sweep / 2 + 0.01; a += step) {
     const n = Math.round((a + DIAL.sweep / 2) / step);
     out.push({ a, major: n % 4 === 0 });
@@ -58,7 +62,9 @@ interface DialProps {
  */
 export function Dial({ expression, onPick, follow, onFollow, children }: DialProps) {
   const half = DIAL.size / 2;
-  const active = Math.max(0, EXPRESSION_NAMES.indexOf(expression));
+  const index = MOODS.indexOf(expression);
+  // A state from the studio's set has no place on the dial: the lit head steps out of sight.
+  const active = Math.max(0, index);
   const angle = angleOf(active);
   const followAt = place(180, DIAL.ring);
 
@@ -90,7 +96,7 @@ export function Dial({ expression, onPick, follow, onFollow, children }: DialPro
       <motion.div
         className="dial-marker"
         initial={false}
-        animate={{ rotate: angle }}
+        animate={{ rotate: angle, opacity: index < 0 ? 0 : 1 }}
         transition={SPRING}
         aria-hidden
       >
@@ -105,7 +111,7 @@ export function Dial({ expression, onPick, follow, onFollow, children }: DialPro
       </motion.div>
 
       <fieldset className="dial-faces" aria-label="Expression">
-        {EXPRESSION_NAMES.map((name, i) => {
+        {MOODS.map((name, i) => {
           const a = angleOf(i);
           const at = place(a, DIAL.ring);
           const out = place(a, 1);

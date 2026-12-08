@@ -137,7 +137,7 @@ export function Assistant() {
             {(
               [
                 ['x, y', 'shared value', 'Where it looks, -1 to 1. Right and down are positive.'],
-                ['expression', 'name | FacePose', 'One of the ten, or a pose of your own.'],
+                ['expression', 'name | FacePose', 'One of the fourteen, or a pose of your own.'],
                 ['blinkLeft, blinkRight', 'shared value', '0 open, 1 shut. Animate it to wink.'],
                 ['size', 'number', 'Width in points. The height follows.'],
                 [
@@ -146,6 +146,11 @@ export function Assistant() {
                   'Float, breathe, blink and glance round when left alone. On by default.',
                 ],
                 ['palette', 'Partial<PersonaPalette>', 'Any colour, from the aura to the eyes.'],
+                [
+                  'at',
+                  'seconds',
+                  'Freeze it at one exact moment, the same everywhere. New in 0.3.',
+                ],
               ] as const
             ).map(([name, type, what]) => (
               <div className="prop" key={name}>
@@ -159,7 +164,8 @@ export function Assistant() {
             Also exported: <code>PersonaJoystick</code> (the pad, with a haptic tick at the edge),{' '}
             <code>PersonaStage</code> (both in one card), <code>EXPRESSIONS</code> and{' '}
             <code>mixFace</code> (the poses and the blend between two), and{' '}
-            <code>lightPalette</code>, <code>darkPalette</code>.
+            <code>lightPalette</code>, <code>darkPalette</code>. New in 0.3:{' '}
+            <code>tintPalette</code>, <code>toSvg</code> and <code>createPlayer</code>.
           </p>
         </section>
       </main>

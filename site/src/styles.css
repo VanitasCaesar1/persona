@@ -263,6 +263,11 @@ code {
     transform 0.12s var(--ease-out);
 }
 
+.notch nav a[aria-current="page"] {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
 .notch nav a:hover,
 .notch nav button:hover {
   background: rgba(255, 255, 255, 0.12);
@@ -1191,7 +1196,8 @@ h2 em,
 
 .sheet {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* Fourteen faces: two rows of seven. */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
   margin-top: 36px;
 }

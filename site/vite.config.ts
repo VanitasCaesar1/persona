@@ -7,6 +7,15 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   base: '/persona/',
   plugins: [react()],
+  // Two pages: the landing page and the studio (studio/), each its own entry.
+  build: {
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        studio: fileURLToPath(new URL('./studio/index.html', import.meta.url)),
+      },
+    },
+  },
   resolve: {
     alias: {
       'persona-avatar/web': fileURLToPath(

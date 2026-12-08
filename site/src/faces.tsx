@@ -54,8 +54,11 @@ export function Faces({ palette, current, onPick }: FacesProps) {
   return (
     <section id="expressions" className="faces" aria-labelledby="faces-title">
       <div className="faces-head">
-        <Heading id="faces-title" plain="Ten moods," accent="one face." />
-        <p className="sub">Each blends into the next on a spring, and you can mix your own.</p>
+        <Heading id="faces-title" plain="Fourteen faces," accent="one head." />
+        <p className="sub">
+          Ten moods, then four states that move on their own: loading, a ping, asleep and alert.
+          Each blends into the next on a spring.
+        </p>
       </div>
       <motion.div
         className="sheet"

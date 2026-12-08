@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Persona Studio</title>
+    <meta
+      name="description"
+      content="Colour Persona, give it lines to say, and export it as PNG, SVG, GIF or MP4."
+    />
+    <meta property="og:title" content="Persona Studio" />
+    <meta property="og:description" content="Colour Persona, give it lines to say, and export it as PNG, SVG, GIF or MP4." />
+    <meta property="og:image" content="https://vanitascaesar1.github.io/persona/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/persona/icon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      try {
+        const t = localStorage.getItem('persona-theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/studio/main.tsx"></script>
+  </body>
+</html>

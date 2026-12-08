@@ -1,14 +1,13 @@
 import { AnimatePresence, animate, type MotionValue, motion, useMotionValue } from 'motion/react';
 import {
-  EXPRESSION_NAMES,
   Persona,
   type PersonaExpression,
   PersonaJoystick,
   type PersonaPalette,
 } from 'persona-avatar/web';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DIAL, Dial } from './dial';
-import { Eyes } from './eyes';
+import { Bubble } from './bubble';
+import { DIAL, Dial, MOODS } from './dial';
 
 /** What it says while nobody is steering: an assistant's day in five beats. */
 const SCRIPT: { expression: PersonaExpression; line: string; ms: number; speaks?: boolean }[] = [
@@ -68,6 +67,23 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
   const focusedRef = useRef(false);
   focusedRef.current = focused;
   const step = SCRIPT[beat % SCRIPT.length] ?? SCRIPT[0];
+
+  // The arrival: it wakes with its eyes shut and opens them, one a beat after the other. The look
+  // round the studio does is left out here, because the face already follows the pointer.
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    blinkLeft.set(1);
+    blinkRight.set(1);
+    const runs = [
+      animate(blinkLeft, 0, { delay: 0.7, duration: 0.18 }),
+      animate(blinkRight, 0, { delay: 0.73, duration: 0.18 }),
+    ];
+    return () => {
+      for (const run of runs) run.stop();
+      blinkLeft.set(0);
+      blinkRight.set(0);
+    };
+  }, [blinkLeft, blinkRight]);
 
   // The figure's width: as wide as fits, never wider than 560.
   useEffect(() => {
@@ -216,7 +232,7 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
       if (event.repeat) return;
       const index = SHORTCUTS.indexOf(key);
       if (index >= 0) {
-        const name = EXPRESSION_NAMES[index];
+        const name = MOODS[index];
         if (name) choose(name);
       } else if (key === 'escape' && focusedRef.current) {
         setFocused(false);
@@ -388,7 +404,7 @@ function captionFor(name: PersonaExpression): string {
   return name === 'neutral' ? 'At rest' : `${name[0]?.toUpperCase()}${name.slice(1)}`;
 }
 
-/** The keys for the ten expressions, in order. */
+/** The number keys pick the ten moods, in order. */
 const SHORTCUTS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
 const WASD: Record<string, string> = {
   w: 'ArrowUp',
@@ -397,72 +413,6 @@ const WASD: Record<string, string> = {
   d: 'ArrowRight',
 };
 
-/**
- * What it is saying, in a bubble off the side of its head. The bubble keeps its place and grows
- * or shrinks to the words; the mark at its start shows what the face is doing.
- */
-function Bubble({
-  expression,
-  text,
-  typing,
-}: {
-  expression: PersonaExpression;
-  text: string;
-  typing: boolean;
-}) {
-  const voice = expression === 'listening' || expression === 'speaking';
-  return (
-    <motion.div className="bubble" layout transition={BUBBLE} aria-live="polite">
-      <motion.span className="bubble-mark" layout="position" transition={BUBBLE} aria-hidden>
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
-            key={voice ? 'voice' : expression === 'thinking' ? 'thinking' : expression}
-            className="bubble-mark-inner"
-            initial={{ opacity: 0, scale: 0.6 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.12 } }}
-            transition={{ type: 'spring', stiffness: 520, damping: 30 }}
-          >
-            {voice ? (
-              <span className={`wave ${expression}`}>
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
-            ) : expression === 'thinking' ? (
-              <span className="dots">
-                <i />
-                <i />
-                <i />
-              </span>
-            ) : (
-              <span className="bubble-egg">
-                <Eyes name={expression} size={16} />
-              </span>
-            )}
-          </motion.span>
-        </AnimatePresence>
-      </motion.span>
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={typing ? 'typing' : text}
-          className="bubble-text"
-          layout="position"
-          initial={{ opacity: 0, y: 6, filter: 'blur(4px)' }}
-          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-          exit={{ opacity: 0, y: -6, filter: 'blur(4px)', transition: { duration: 0.14 } }}
-          transition={BUBBLE}
-        >
-          {text}
-          {typing ? <span className="caret" /> : null}
-        </motion.span>
-      </AnimatePresence>
-    </motion.div>
-  );
-}
-
-const BUBBLE = { type: 'spring', stiffness: 420, damping: 34 } as const;
 /** Into focus on a soft spring; back out a little quicker. */
 const LENS_IN = { type: 'spring', stiffness: 170, damping: 24, mass: 1 } as const;
 const LENS_OUT = { type: 'spring', stiffness: 240, damping: 30 } as const;

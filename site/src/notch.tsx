@@ -3,6 +3,9 @@ import { useEffect, useRef } from 'react';
 
 interface NotchProps {
   repo: string;
+  /** Where the mark goes, and the links before GitHub. */
+  home?: string;
+  links?: readonly { href: string; label: string; current?: boolean }[];
   scheme: 'light' | 'dark';
   onToggleScheme: () => void;
 }
@@ -11,7 +14,20 @@ interface NotchProps {
  * The header, as a MacBook notch: true black in both themes, hanging from the top edge with the
  * concave shoulders a real notch has. The little head in it watches the pointer.
  */
-export function Notch({ repo, scheme, onToggleScheme }: NotchProps) {
+const LANDING = [
+  { href: '#expressions', label: 'Faces' },
+  { href: '#install', label: 'Install' },
+  { href: '#api', label: 'API' },
+  { href: 'studio/', label: 'Studio' },
+] as const;
+
+export function Notch({
+  repo,
+  home = '#top',
+  links = LANDING,
+  scheme,
+  onToggleScheme,
+}: NotchProps) {
   const mark = useRef<HTMLSpanElement>(null);
   const lookX = useSpring(useMotionValue(0), { stiffness: 300, damping: 26 });
   const lookY = useSpring(useMotionValue(0), { stiffness: 300, damping: 26 });
@@ -34,7 +50,7 @@ export function Notch({ repo, scheme, onToggleScheme }: NotchProps) {
 
   return (
     <header className="notch">
-      <a className="notch-mark" href="#top" aria-label="Persona, back to the top">
+      <a className="notch-mark" href={home} aria-label="Persona, back to the top">
         <span className="notch-head" ref={mark} aria-hidden>
           <motion.span className="notch-eyes" style={{ x: lookX, y: lookY }}>
             <i />
@@ -44,9 +60,15 @@ export function Notch({ repo, scheme, onToggleScheme }: NotchProps) {
         <span className="notch-name">Persona</span>
       </a>
       <nav aria-label="Sections">
-        <a href="#expressions">Faces</a>
-        <a href="#install">Install</a>
-        <a href="#api">API</a>
+        {links.map((link) => (
+          <a
+            key={link.href}
+            href={link.href}
+            aria-current={'current' in link && link.current ? 'page' : undefined}
+          >
+            {link.label}
+          </a>
+        ))}
         <a href={repo} className="notch-gh">
           <span className="sr">GitHub</span>
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
