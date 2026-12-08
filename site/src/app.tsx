@@ -7,10 +7,12 @@ import {
   type PersonaPalette,
 } from 'persona-avatar/web';
 import { useState } from 'react';
-import { CopyCommand, Install } from './code';
+import { Install } from './code';
 import { Faces } from './faces';
+import { Heading } from './heading';
 import { Hero } from './hero';
 import { Notch } from './notch';
+import { Pitch } from './pitch';
 import { Springs } from './springs';
 import { useScheme } from './theme';
 
@@ -54,34 +56,7 @@ export function App() {
           onTakeOver={() => setAuto(false)}
         />
 
-        <section className="pitch" aria-labelledby="pitch">
-          <h2 id="pitch">
-            Every AI ships the same glowing <span className="orb" aria-hidden /> orb.
-            <br />
-            <em>
-              Give yours a{' '}
-              <svg className="inline-face" viewBox="0 0 64 64" aria-hidden>
-                <use href="#mark-head" />
-              </svg>{' '}
-              face.
-            </em>
-          </h2>
-          <div className="pitch-side">
-            <p>
-              A head that turns in real 3D, eyes that feel, a body that breathes. It is drawn in
-              code, so it ships inside your app: no Rive file, no native module, no video.
-            </p>
-            <CopyCommand command="npx expo install persona-avatar" />
-            <div className="links">
-              <a className="button" href="#install">
-                Get started
-              </a>
-              <a className="button quiet" href={REPO}>
-                Source on GitHub
-              </a>
-            </div>
-          </div>
-        </section>
+        <Pitch palette={palette} repo={REPO} />
 
         <Faces palette={palette} current={expression} onPick={pick} />
 
@@ -89,9 +64,7 @@ export function App() {
 
         <section id="install" className="install" aria-labelledby="install-title">
           <div className="section-head">
-            <h2 id="install-title">
-              In your app <em>in three steps.</em>
-            </h2>
+            <Heading id="install-title" plain="In your app" accent="in three steps." />
           </div>
           <Install
             tabs={[
@@ -161,7 +134,11 @@ export function Assistant() {
                 ['expression', 'name | FacePose', 'One of the ten, or a pose of your own.'],
                 ['blinkLeft, blinkRight', 'shared value', '0 open, 1 shut. Animate it to wink.'],
                 ['size', 'number', 'Width in points. The height follows.'],
-                ['idle', 'boolean', 'Float, breathe and blink when left alone. On by default.'],
+                [
+                  'idle',
+                  'boolean',
+                  'Float, breathe, blink and glance round when left alone. On by default.',
+                ],
                 ['palette', 'Partial<PersonaPalette>', 'Any colour, from the aura to the eyes.'],
               ] as const
             ).map(([name, type, what]) => (

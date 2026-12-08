@@ -1,4 +1,4 @@
-import { animate, useMotionValue } from 'motion/react';
+import { animate, motion, useMotionValue } from 'motion/react';
 import {
   EXPRESSION_NAMES,
   Persona,
@@ -6,12 +6,18 @@ import {
   type PersonaPalette,
 } from 'persona-avatar/web';
 import { useEffect, useRef } from 'react';
+import { Heading } from './heading';
 
 interface FacesProps {
   palette: PersonaPalette;
   current: PersonaExpression;
   onPick: (name: PersonaExpression) => void;
 }
+
+const RISE = {
+  hidden: { opacity: 0, y: 48, scale: 0.94 },
+  shown: { opacity: 1, y: 0, scale: 1 },
+};
 
 /** A contact sheet: every expression, live, all of them watching the pointer. */
 export function Faces({ palette, current, onPick }: FacesProps) {
@@ -48,27 +54,34 @@ export function Faces({ palette, current, onPick }: FacesProps) {
   return (
     <section id="expressions" className="faces" aria-labelledby="faces-title">
       <div className="faces-head">
-        <h2 id="faces-title">
-          Ten moods, <em>one face.</em>
-        </h2>
+        <Heading id="faces-title" plain="Ten moods," accent="one face." />
         <p className="sub">Each blends into the next on a spring, and you can mix your own.</p>
       </div>
-      <div className="sheet" ref={sheet}>
+      <motion.div
+        className="sheet"
+        ref={sheet}
+        initial="hidden"
+        whileInView="shown"
+        viewport={{ once: true, amount: 0.25 }}
+        transition={{ staggerChildren: 0.05 }}
+      >
         {EXPRESSION_NAMES.map((name) => (
-          <button
+          <motion.button
             key={name}
             type="button"
             className="frame"
             aria-pressed={current === name}
             onClick={() => onPick(name)}
+            variants={RISE}
+            transition={{ type: 'spring', stiffness: 160, damping: 22 }}
           >
             <span className="frame-figure">
               <Persona x={x} y={y} expression={name} size={220} palette={palette} idle={false} />
             </span>
             <span className="frame-name">{name}</span>
-          </button>
+          </motion.button>
         ))}
-      </div>
+      </motion.div>
     </section>
   );
 }

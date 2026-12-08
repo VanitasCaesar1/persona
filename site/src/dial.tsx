@@ -15,6 +15,8 @@ export const DIAL = {
 } as const;
 
 const SPRING = { type: 'spring', stiffness: 260, damping: 26 } as const;
+/** The key for each expression, in order. */
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
 
 /** Degrees clockwise from the top. */
 function angleOf(index: number) {
@@ -88,6 +90,7 @@ export function Dial({ expression, onPick, follow, onFollow, children }: DialPro
         transition={SPRING}
         aria-hidden
       >
+        <span className="dial-spill" style={{ top: half - DIAL.ring - 46 }} />
         <motion.span
           className="dial-lit"
           style={{ top: half - DIAL.ring - 23 }}
@@ -110,6 +113,7 @@ export function Dial({ expression, onPick, follow, onFollow, children }: DialPro
               aria-pressed={expression === name}
               aria-label={name}
               data-label={name}
+              data-key={KEYS[i]}
               style={
                 {
                   left: half + at.x - 20,
@@ -120,7 +124,7 @@ export function Dial({ expression, onPick, follow, onFollow, children }: DialPro
               }
               onClick={() => onPick(name)}
             >
-              <Eyes name={name} size={28} />
+              <Eyes name={name} size={30} />
             </button>
           );
         })}
@@ -132,6 +136,7 @@ export function Dial({ expression, onPick, follow, onFollow, children }: DialPro
         aria-pressed={follow}
         aria-label="Follow the cursor"
         data-label={follow ? 'Following you' : 'Follow the cursor'}
+        data-key="F"
         style={
           {
             left: half + followAt.x - 16,

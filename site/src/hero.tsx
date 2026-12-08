@@ -1,12 +1,14 @@
 import { AnimatePresence, animate, type MotionValue, motion, useMotionValue } from 'motion/react';
 import {
+  EXPRESSION_NAMES,
   Persona,
   type PersonaExpression,
   PersonaJoystick,
   type PersonaPalette,
 } from 'persona-avatar/web';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DIAL, Dial } from './dial';
+import { Eyes } from './eyes';
 
 /** What it says while nobody is steering: an assistant's day in five beats. */
 const SCRIPT: { expression: PersonaExpression; line: string; ms: number; speaks?: boolean }[] = [
@@ -53,6 +55,9 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
   const blinkLeft = useMotionValue(0);
   const blinkRight = useMotionValue(0);
   const figure = useRef<HTMLDivElement>(null);
+  const stick = useRef<HTMLDivElement>(null);
+  /** Who is steering right now: a finger or mouse on the stick, or keys held. */
+  const steering = useRef({ pointer: false, keys: new Set<string>() });
   const [size, setSize] = useState(520);
   const [beat, setBeat] = useState(0);
   const [follow, setFollow] = useState(true);
@@ -77,11 +82,12 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
     return () => window.clearTimeout(id);
   }, [auto, step, onExpression]);
 
-  // It looks at the pointer, wherever it is on the page.
+  // It looks at the pointer, wherever it is on the page, except while someone is steering.
   useEffect(() => {
     if (!follow || !matchMedia('(pointer: fine)').matches) return;
     const clamp = (v: number) => Math.max(-1, Math.min(1, v));
     const move = (event: PointerEvent) => {
+      if (steering.current.pointer || steering.current.keys.size) return;
       const box = figure.current?.getBoundingClientRect();
       if (!box) return;
       x.set(clamp((event.clientX - (box.left + box.width / 2)) / (window.innerWidth * 0.4)));
@@ -99,9 +105,75 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
     auto && step ? step.line : captionFor(expression),
     Boolean(auto && step?.speaks),
   );
-  const wink = (lid: MotionValue<number>) => {
+  const wink = useCallback((lid: MotionValue<number>) => {
     animate(lid, [0, 1, 1, 0], { duration: 0.55, times: [0, 0.16, 0.7, 1], ease: 'easeOut' });
-  };
+  }, []);
+
+  // Letting go of the stick, anywhere on the page.
+  useEffect(() => {
+    const release = () => {
+      steering.current.pointer = false;
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    return () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+    };
+  }, []);
+
+  // Keyboard: 1 to 0 pick an expression, Q and E wink, WASD steer the stick, F follows.
+  useEffect(() => {
+    if (!matchMedia('(pointer: fine)').matches) return;
+    const typing = (event: KeyboardEvent) => {
+      const el = event.target as HTMLElement | null;
+      return (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        Boolean(el?.closest('input, textarea, select, [contenteditable="true"]'))
+      );
+    };
+    // WASD drive the real stick, so the knob moves with the face.
+    const press = (type: 'keydown' | 'keyup', key: string) => {
+      const pad = stick.current?.querySelector('[role="application"]');
+      pad?.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true }));
+    };
+    const down = (event: KeyboardEvent) => {
+      if (typing(event)) return;
+      const key = event.key.toLowerCase();
+      const arrow = WASD[key];
+      if (arrow) {
+        event.preventDefault();
+        if (event.repeat) return;
+        steering.current.keys.add(key);
+        onTakeOver();
+        press('keydown', arrow);
+        return;
+      }
+      if (event.repeat) return;
+      const index = SHORTCUTS.indexOf(key);
+      if (index >= 0) {
+        const name = EXPRESSION_NAMES[index];
+        if (!name) return;
+        onTakeOver();
+        onExpression(name);
+      } else if (key === 'q') wink(blinkLeft);
+      else if (key === 'e') wink(blinkRight);
+      else if (key === 'f') setFollow((on) => !on);
+    };
+    const up = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      const arrow = WASD[key];
+      if (arrow && steering.current.keys.delete(key)) press('keyup', arrow);
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, [onExpression, onTakeOver, wink, blinkLeft, blinkRight]);
 
   return (
     <section className="hero" aria-label="Persona, live">
@@ -116,27 +188,11 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
         </h1>
 
         <div className="figure" ref={figure}>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={auto ? `beat-${beat}` : expression}
-              className="caption"
-              initial={{ opacity: 0, y: 8, filter: 'blur(6px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-              exit={{ opacity: 0, y: -6, filter: 'blur(6px)', transition: { duration: 0.18 } }}
-              transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-              aria-live="polite"
-            >
-              <span className={`pulse ${expression}`} aria-hidden>
-                <i />
-                <i />
-                <i />
-              </span>
-              {typed}
-              {auto && step?.speaks && typed.length < step.line.length ? (
-                <span className="caret" />
-              ) : null}
-            </motion.div>
-          </AnimatePresence>
+          <Bubble
+            expression={expression}
+            text={typed}
+            typing={Boolean(auto && step?.speaks && typed.length < step.line.length)}
+          />
           <Persona
             x={x}
             y={y}
@@ -183,7 +239,13 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
           follow={follow}
           onFollow={() => setFollow((on) => !on)}
         >
-          <div onPointerDown={onTakeOver}>
+          <div
+            ref={stick}
+            onPointerDown={() => {
+              steering.current.pointer = true;
+              onTakeOver();
+            }}
+          >
             <PersonaJoystick x={x} y={y} palette={pad} size={DIAL.pad} />
           </div>
         </Dial>
@@ -207,10 +269,104 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
           </svg>
         </button>
       </motion.div>
+      <p className="keys">
+        <span>
+          <kbd>1</kbd>–<kbd>0</kbd> faces
+        </span>
+        <span>
+          <kbd>Q</kbd>
+          <kbd>E</kbd> wink
+        </span>
+        <span>
+          <kbd>W</kbd>
+          <kbd>A</kbd>
+          <kbd>S</kbd>
+          <kbd>D</kbd> look
+        </span>
+        <span>
+          <kbd>F</kbd> follow
+        </span>
+      </p>
     </section>
   );
 }
 
 function captionFor(name: PersonaExpression): string {
-  return name === 'neutral' ? 'At rest.' : `${name[0]?.toUpperCase()}${name.slice(1)}.`;
+  return name === 'neutral' ? 'At rest' : `${name[0]?.toUpperCase()}${name.slice(1)}`;
 }
+
+/** The keys for the ten expressions, in order. */
+const SHORTCUTS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+const WASD: Record<string, string> = {
+  w: 'ArrowUp',
+  a: 'ArrowLeft',
+  s: 'ArrowDown',
+  d: 'ArrowRight',
+};
+
+/**
+ * What it is saying, in a bubble off the side of its head. The bubble keeps its place and grows
+ * or shrinks to the words; the mark at its start shows what the face is doing.
+ */
+function Bubble({
+  expression,
+  text,
+  typing,
+}: {
+  expression: PersonaExpression;
+  text: string;
+  typing: boolean;
+}) {
+  const voice = expression === 'listening' || expression === 'speaking';
+  return (
+    <motion.div className="bubble" layout transition={BUBBLE} aria-live="polite">
+      <motion.span className="bubble-mark" layout="position" transition={BUBBLE} aria-hidden>
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={voice ? 'voice' : expression === 'thinking' ? 'thinking' : expression}
+            className="bubble-mark-inner"
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.12 } }}
+            transition={{ type: 'spring', stiffness: 520, damping: 30 }}
+          >
+            {voice ? (
+              <span className={`wave ${expression}`}>
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+            ) : expression === 'thinking' ? (
+              <span className="dots">
+                <i />
+                <i />
+                <i />
+              </span>
+            ) : (
+              <span className="bubble-egg">
+                <Eyes name={expression} size={16} />
+              </span>
+            )}
+          </motion.span>
+        </AnimatePresence>
+      </motion.span>
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={typing ? 'typing' : text}
+          className="bubble-text"
+          layout="position"
+          initial={{ opacity: 0, y: 6, filter: 'blur(4px)' }}
+          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          exit={{ opacity: 0, y: -6, filter: 'blur(4px)', transition: { duration: 0.14 } }}
+          transition={BUBBLE}
+        >
+          {text}
+          {typing ? <span className="caret" /> : null}
+        </motion.span>
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+const BUBBLE = { type: 'spring', stiffness: 420, damping: 34 } as const;

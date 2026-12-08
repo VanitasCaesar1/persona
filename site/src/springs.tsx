@@ -1,6 +1,7 @@
 import { animate, useMotionValue, useSpring } from 'motion/react';
 import { Persona, type PersonaPalette } from 'persona-avatar/web';
 import { useEffect, useRef } from 'react';
+import { Heading } from './heading';
 
 /** The library's own springs (core/theme.ts SPRINGS), so the trace shows what the figure does. */
 const SPRINGS = {
@@ -16,6 +17,8 @@ const STEP_MS = 1500;
 const SPAN = 4.5;
 const W = 600;
 const H = 220;
+/** The trace's height on the page, in CSS pixels. */
+const TRACE_PX = 260;
 
 const PARTS = [
   {
@@ -45,6 +48,7 @@ export function Springs({ palette }: { palette: PersonaPalette }) {
   const stage = useRef<HTMLDivElement>(null);
   const lines = useRef<Record<string, SVGPathElement | null>>({});
   const input = useRef<SVGPathElement>(null);
+  const heads = useRef<Record<string, HTMLSpanElement | null>>({});
 
   useEffect(() => {
     const section = root.current;
@@ -78,8 +82,15 @@ export function Springs({ palette }: { palette: PersonaPalette }) {
           })
           .join('');
       input.current?.setAttribute('d', toPath(0));
+      const latest = history.at(-1)?.v ?? [];
       PARTS.forEach((part, i) => {
         lines.current[part.key]?.setAttribute('d', toPath(i + 1));
+        // The pen: where each part is right now, at the trace's leading edge.
+        const dot = heads.current[part.key];
+        if (dot) {
+          const cy = H / 2 - (latest[i + 1] ?? 0) * (H / 2 - 18);
+          dot.style.transform = `translateY(${((cy / H) * TRACE_PX).toFixed(1)}px)`;
+        }
       });
       frame = requestAnimationFrame(draw);
     };
@@ -131,9 +142,7 @@ export function Springs({ palette }: { palette: PersonaPalette }) {
   return (
     <section ref={root} className="springs" aria-labelledby="springs-title">
       <div className="springs-copy">
-        <h2 id="springs-title">
-          One input, <em>three springs.</em>
-        </h2>
+        <Heading id="springs-title" plain="One input," accent="three springs." />
         <p className="sub">
           The stick only says where to look. Each part gets there on its own spring, so the figure
           moves like something with weight.
@@ -158,6 +167,16 @@ export function Springs({ palette }: { palette: PersonaPalette }) {
             />
           ))}
         </svg>
+        {PARTS.map((part) => (
+          <span
+            key={part.key}
+            ref={(el) => {
+              heads.current[part.key] = el;
+            }}
+            className={`pen ${part.key}`}
+            aria-hidden
+          />
+        ))}
         <span className="trace-edge top">right</span>
         <span className="trace-edge bottom">left</span>
         <ol className="parts">
