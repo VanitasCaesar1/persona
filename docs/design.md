@@ -82,6 +82,20 @@ The input is two numbers, `x` and `y`, each −1 to 1 (right and down are positi
 
 At rest it breathes, blinks and drifts. Reduce motion turns all of it off; the springs stay, since the person is causing them.
 
+### 4a. Between inputs (added in 0.2)
+
+The springs only answer the stick, so a held stick used to mean a frozen stare. `src/core/attention.ts` is a pure, seeded stepper both renderers advance once a frame (`stepAttention(state, x, y, dt, alive)`):
+
+- **Glances.** After 2.2 s with the stick still, the eyes glance: mostly small looks round the point they were given (eyes only), about one in four a look away (sideways and a little up, with the head taking 35% of it and a blink on the way out and back). Each holds 0.5 to 1.6 s, with 1.6 to 4.2 s between. Any movement of the stick drops the glance at once. Only when `idle` is on.
+- **A blink with a big jump.** Stick travel over 0.95 within about a quarter second (a decaying sum) brings one quick blink, at most once per 1.3 s, the way people blink with a large eye movement. Slow steering never does. The first frame only learns where the stick starts, so mounting off-centre is not a jump.
+- **Arcing turns** (in `computeScene`). While the head is ahead of the body, mid-turn, it leans further into the turn (up to 0.09 rad) and the chin dips (up to 0.07 rad); both settle as the body catches up. No new input: it reads the gap between the head and body springs, which is large only mid-turn, so a held glance does not tilt the head.
+
+The glance is added to the stick before the eye and head springs (the eyes take all of it, the head `follow` of it), so glances move on the same springs as everything else. Reduce motion turns glances and these blinks off.
+
+### 4b. The joystick (refined in 0.2)
+
+The pad is a shallow well with a dotted ring at the knob's reach and a tick at each of the four ways, instead of a full crosshair. The knob is larger (20% of the pad), domed, with a contact shadow; a tether runs from the middle to it, and its glow brightens with distance, so the direction reads at a glance. It swells a little while held. On the web a press no longer starts a text selection when the drag leaves the pad, and focuses the pad without a focus ring so the arrow keys still work; on React Native a touch near a corner starts the knob at its reach, not beyond it.
+
 ### 5. Public API
 
 The same names on both entries:
@@ -106,6 +120,6 @@ The same names on both entries:
 
 ## Verification
 
-- `bun run check`: Biome, `tsc` on the package and the site, 25 scene tests (`bun test`: finite paths over the whole stick range and every expression, symmetry, the turn and slide, the chin leading, pitch, blinks and winks, the happy arch, wide and lidded eyes, lid slants, tilt and nod, the pulse, the blend, edge light inside the body, blooms round the eyes, both eyes on the face at a full turn, blur runs, eyes leading and the body lagging, breathing, drift, motes, the aura, and the mask fade), and the package build (bob).
+- `bun run check`: Biome, `tsc` on the package and the site, 34 tests (`bun test`: glances, their reach and seeding, no glances when not alive, input ending a glance, one blink for a big jump and none for slow steering, the arcing turn, finite paths over the whole stick range and every expression, symmetry, the turn and slide, the chin leading, pitch, blinks and winks, the happy arch, wide and lidded eyes, lid slants, tilt and nod, the pulse, the blend, edge light inside the body, blooms round the eyes, both eyes on the face at a full turn, blur runs, eyes leading and the body lagging, breathing, drift, motes, the aura, and the mask fade), and the package build (bob).
 - Web: the site built and driven in headless WebKit (Playwright) at desktop and phone sizes, light and dark, with no console errors and no sideways scroll.
 - React Native: the Skia renderer type-checks and its worklets compile. **Not yet run on a simulator or phone**, and Android is untried. Check first: animated `SkPath` props, radial gradients on the non-square head and body, and blur cost per frame.

@@ -690,6 +690,12 @@ export function restInput(): SceneInput {
  * near the edges are not cut. Renderers fill a rectangle this size with the `fade` gradient.
  */
 export const MASK = { x: -120, y: -120, width: 1120, height: 1240 } as const;
+/**
+ * Mid-turn: how far the head leans into the turn (the same way `ROLL` tilts it), and how far the
+ * chin dips, in radians.
+ */
+const ARC_LEAN = -0.09;
+const ARC_DIP = 0.07;
 /** A path that draws nothing, for a moment with no motes in the air. */
 const EMPTY = 'M0 0Z';
 /** Seconds for one float up and down, and one sway side to side. */
@@ -752,9 +758,16 @@ export function computeScene(i: SceneInput): Scene {
   };
 
   // Head: sits on the neck, turns and nods with the middle spring, tilts with the expression.
+  // A turn follows an arc: while the head is ahead of the body (mid-turn) it leans into the turn
+  // and the chin dips, then both settle as the body catches up.
+  const turning = hx - bx;
   const yaw = hx * YAW;
-  const pitch = (hy < 0 ? -hy * PITCH_UP : -hy * PITCH_DOWN) + face.nod + pulse * 0.025;
-  const roll = hx * ROLL + face.tilt + sway * 0.014;
+  const pitch =
+    (hy < 0 ? -hy * PITCH_UP : -hy * PITCH_DOWN) +
+    face.nod +
+    pulse * 0.025 -
+    Math.min(1, Math.abs(turning)) * ARC_DIP;
+  const roll = hx * ROLL + face.tilt + sway * 0.014 + clamp(turning, -1, 1) * ARC_LEAN;
   const cam: Cam = {
     jx: HEAD_X + dx * 0.6 + hx * SLIDE + sway * 3,
     jy: HEAD_Y + PIVOT + dy * 0.8 + hy * 18 - breath * 3 - float * 6,

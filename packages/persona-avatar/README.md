@@ -2,7 +2,7 @@
 
 A face for your AI assistant. A 3D head on a soft 2D body, steered by one joystick, with ten expressions. For React Native and the web from one package, drawn in code: no Rive file, no native module of its own.
 
-Push the dot and the eyes slide across the face first, the head swings round a beat later with a little overshoot, and the body leans last. Left alone it floats, breathes and blinks inside a soft aura, with motes of light drifting past. Ten expressions shape the eyes and tilt the head, from happy and sad to an assistant's thinking, listening and speaking, and it blends between them on a spring.
+Push the dot and the eyes slide across the face first, the head swings round a beat later with a little overshoot, and the body leans last. Left alone it floats, breathes, blinks and glances round inside a soft aura, with motes of light drifting past, and it blinks when its gaze jumps a long way. Ten expressions shape the eyes and tilt the head, from happy and sad to an assistant's thinking, listening and speaking, and it blends between them on a spring.
 
 **[Try it live →](https://vanitascaesar1.github.io/persona/)**
 
@@ -57,7 +57,7 @@ const y = useMotionValue(0);
 | `EXPRESSIONS`, `mixFace`      | The built-in poses, and the blend between two.                                                      |
 | `lightPalette`, `darkPalette` | Colours (`PersonaPalette`), from the aura to the joystick. Pass a partial one as `palette`.         |
 
-Reduce motion turns the floating, breathing, blinking and pulsing off, and expressions change at once; the springs that follow the stick stay, because the person causes them.
+Reduce motion turns the floating, breathing, blinking, glancing and pulsing off, and expressions change at once; the springs that follow the stick stay, because the person causes them.
 
 ## How it works
 

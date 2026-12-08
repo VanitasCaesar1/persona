@@ -6,6 +6,7 @@ import {
   useSpring,
 } from 'motion/react';
 import { type CSSProperties, useEffect, useId, useMemo, useRef } from 'react';
+import { createAttention, stepAttention } from '../core/attention';
 import { type FacePose, mixFace, type PersonaExpression, resolveFace } from '../core/expressions';
 import {
   blurId,
@@ -67,13 +68,21 @@ export function Persona({
   const prefix = `persona-${id.replace(/:/g, '')}`;
   const paths = useRef<Record<string, SVGPathElement | null>>({});
 
-  const ex = useSpring(x, SPRINGS.eyes);
-  const ey = useSpring(y, SPRINGS.eyes);
-  const hx = useSpring(x, SPRINGS.head);
-  const hy = useSpring(y, SPRINGS.head);
+  // Where the eyes and the head aim: the stick, plus a glance when it is left alone.
+  const eyeX = useMotionValue(x.get());
+  const eyeY = useMotionValue(y.get());
+  const headX = useMotionValue(x.get());
+  const headY = useMotionValue(y.get());
+  const ex = useSpring(eyeX, SPRINGS.eyes);
+  const ey = useSpring(eyeY, SPRINGS.eyes);
+  const hx = useSpring(headX, SPRINGS.head);
+  const hy = useSpring(headY, SPRINGS.head);
   const bx = useSpring(x, SPRINGS.body);
   const by = useSpring(y, SPRINGS.body);
   const blink = useMotionValue(0);
+  // A blink of its own: with a big jump of the gaze, or a look away.
+  const glanceBlink = useMotionValue(0);
+  const attention = useRef(createAttention(seedFrom(id)));
   const breath = useMotionValue(-1);
   // A wink eases in and out, so it is never a cut.
   const none = useMotionValue(0);
@@ -101,6 +110,41 @@ export function Persona({
     const run = animate(blend, 1, { type: 'spring', ...SPRINGS.face });
     return () => run.stop();
   }, [target, reduced, blend]);
+
+  // The stick reaches the aims at once; the glance is added on top, the head taking part of it.
+  useEffect(() => {
+    const aim = () => {
+      const a = attention.current;
+      eyeX.set(x.get() + a.gx);
+      eyeY.set(y.get() + a.gy);
+      headX.set(x.get() + a.gx * a.follow);
+      headY.set(y.get() + a.gy * a.follow);
+    };
+    aim();
+    const stops = [x.on('change', aim), y.on('change', aim)];
+    if (reduced)
+      return () => {
+        for (const stop of stops) stop();
+      };
+    let frameId = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const a = attention.current;
+      const gx = a.gx;
+      const gy = a.gy;
+      stepAttention(a, x.get(), y.get(), (now - last) / 1000, idle);
+      last = now;
+      if (a.gx !== gx || a.gy !== gy) aim();
+      if (a.blink !== glanceBlink.get()) glanceBlink.set(a.blink);
+      frameId = requestAnimationFrame(tick);
+    };
+    frameId = requestAnimationFrame(tick);
+    return () => {
+      for (const stop of stops) stop();
+      cancelAnimationFrame(frameId);
+      glanceBlink.set(0);
+    };
+  }, [x, y, idle, reduced, eyeX, eyeY, headX, headY, glanceBlink]);
 
   // The pulse's clock runs at the expression's own rate, so a change of rate never jumps. The
   // idle clock floats it and carries the motes; it stops when idle is off or motion is reduced.
@@ -150,7 +194,22 @@ export function Persona({
 
   // Everything is one pure function of a few numbers. Paint it whenever any of them changes.
   useEffect(() => {
-    const sources = [ex, ey, hx, hy, bx, by, blink, breath, lidL, lidR, blend, phase, drift];
+    const sources = [
+      ex,
+      ey,
+      hx,
+      hy,
+      bx,
+      by,
+      blink,
+      glanceBlink,
+      breath,
+      lidL,
+      lidR,
+      blend,
+      phase,
+      drift,
+    ];
     let frameId = 0;
     const paint = () => {
       frameId = 0;
@@ -161,8 +220,8 @@ export function Persona({
         hy: hy.get(),
         bx: bx.get(),
         by: by.get(),
-        blinkL: Math.max(blink.get(), lidL.get()),
-        blinkR: Math.max(blink.get(), lidR.get()),
+        blinkL: Math.max(blink.get(), glanceBlink.get(), lidL.get()),
+        blinkR: Math.max(blink.get(), glanceBlink.get(), lidR.get()),
         face: mixFace(pose.current.from, pose.current.to, blend.get()),
         phase: phase.get(),
         breath: breath.get(),
@@ -186,7 +245,7 @@ export function Persona({
       for (const stop of stops) stop();
       cancelAnimationFrame(frameId);
     };
-  }, [ex, ey, hx, hy, bx, by, blink, breath, lidL, lidR, blend, phase, drift]);
+  }, [ex, ey, hx, hy, bx, by, blink, glanceBlink, breath, lidL, lidR, blend, phase, drift]);
 
   const first = computeScene({ ...restInput(), face: target });
   const height = (size * VIEW.height) / VIEW.width;
@@ -278,4 +337,11 @@ export function Persona({
       </g>
     </svg>
   );
+}
+
+/** A seed for the glances from React's id, so personas on one page glance at different times. */
+function seedFrom(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return h >>> 0;
 }

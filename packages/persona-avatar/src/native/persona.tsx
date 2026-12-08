@@ -28,6 +28,7 @@ import {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { createAttention, stepAttention } from '../core/attention';
 import { type FacePose, mixFace, type PersonaExpression, resolveFace } from '../core/expressions';
 import {
   computeScene,
@@ -86,10 +87,17 @@ export function Persona({
   const palette = usePalette(override);
   const reduced = useReducedMotion();
 
-  const ex = useDerivedValue(() => withSpring(x.value, springs.eyes));
-  const ey = useDerivedValue(() => withSpring(y.value, springs.eyes));
-  const hx = useDerivedValue(() => withSpring(x.value, springs.head));
-  const hy = useDerivedValue(() => withSpring(y.value, springs.head));
+  // A glance when it is left alone, added to the stick: the eyes take all of it, the head part.
+  const seed = useRef(Math.floor(Math.random() * 4294967295) + 1).current;
+  const attention = useSharedValue(createAttention(seed));
+  const gx = useSharedValue(0);
+  const gy = useSharedValue(0);
+  const follow = useSharedValue(0);
+  const glanceBlink = useSharedValue(0);
+  const ex = useDerivedValue(() => withSpring(x.value + gx.value, springs.eyes));
+  const ey = useDerivedValue(() => withSpring(y.value + gy.value, springs.eyes));
+  const hx = useDerivedValue(() => withSpring(x.value + gx.value * follow.value, springs.head));
+  const hy = useDerivedValue(() => withSpring(y.value + gy.value * follow.value, springs.head));
   const bx = useDerivedValue(() => withSpring(x.value, springs.body));
   const by = useDerivedValue(() => withSpring(y.value, springs.body));
 
@@ -150,6 +158,17 @@ export function Persona({
   const drifting = idle && !reduced;
   useFrameCallback((frame) => {
     const dt = (frame.timeSincePreviousFrame ?? 16) / 1000;
+    if (!reduced) {
+      // Glances and the blink that comes with a big jump of the gaze.
+      const a = stepAttention({ ...attention.value }, x.value, y.value, dt, idle);
+      attention.value = a;
+      if (gx.value !== a.gx) gx.value = a.gx;
+      if (gy.value !== a.gy) gy.value = a.gy;
+      if (follow.value !== a.follow) follow.value = a.follow;
+      if (glanceBlink.value !== a.blink) glanceBlink.value = a.blink;
+    } else if (glanceBlink.value !== 0) {
+      glanceBlink.value = 0;
+    }
     if (drifting) drift.value = (drift.value + Math.min(0.1, dt)) % 100000;
     const t = blend.value;
     const pulse = from.value.pulse + (to.value.pulse - from.value.pulse) * t;
@@ -166,8 +185,8 @@ export function Persona({
       hy: hy.value,
       bx: bx.value,
       by: by.value,
-      blinkL: Math.max(blink.value, lidL.value),
-      blinkR: Math.max(blink.value, lidR.value),
+      blinkL: Math.max(blink.value, glanceBlink.value, lidL.value),
+      blinkR: Math.max(blink.value, glanceBlink.value, lidR.value),
       face: mixFace(from.value, to.value, blend.value),
       phase: phase.value,
       breath: breath.value,
