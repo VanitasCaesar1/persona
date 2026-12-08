@@ -123,7 +123,7 @@ export function LookPanel({ look, base, palette, active, onActive, onChange }: L
                 data-label={preset.name}
                 onClick={() => set({ tint: preset.tint, tone: preset.tone })}
                 style={{
-                  background: `radial-gradient(circle at 50% 30%, ${swatch.head} 0 34%, transparent 35%), linear-gradient(180deg, ${swatch.aura}, ${swatch.body})`,
+                  background: `radial-gradient(circle at 50% 50%, ${swatch.head} 0 30%, transparent 32%), linear-gradient(180deg, ${swatch.aura}, ${swatch.body})`,
                 }}
               />
             );
