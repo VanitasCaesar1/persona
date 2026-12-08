@@ -70,4 +70,4 @@ The head is a 3D egg: round above its middle, tapering to a rounded chin pushed 
 
 MIT. The original design is by [alanomrv](https://x.com/alanomrv), who made it in Rive ([the clip](https://x.com/alanomrv/status/2130294575193641092)). Persona rebuilds the idea in code so it can ship in React Native and web apps.
 
-The studio's exact frames and script were inspired by [bloub](https://github.com/jeremy-prt/bloub) (MIT); none of its code is used.
+The studio's exact frames and script were inspired by [bloub](https://github.com/jeremy-prt/bloub) (MIT); none of its code is in this package.

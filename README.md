@@ -9,7 +9,7 @@
   <a href="https://vanitascaesar1.github.io/persona/"><b>Try it live →</b></a>
 </p>
 
-Every AI ships the same glowing blob. Persona is the next step: it gives yours a head that turns in real 3D, eyes that feel, and a body that breathes. One joystick steers it, ten expressions colour it, four states (loading, a ping, asleep, alert) move on their own, and left alone it floats inside a soft aura with motes of light drifting past. It is drawn in code: Skia on React Native (works in Expo Go), SVG and Motion on the web. No Rive file, no native module of its own.
+Every AI ships a glowing orb or a blob. Persona is the next step: it gives yours a head that turns in real 3D, eyes that feel, and a body that breathes. One joystick steers it, ten expressions colour it, four states (loading, a ping, asleep, alert) move on their own, and left alone it floats inside a soft aura with motes of light drifting past. It is drawn in code: Skia on React Native (works in Expo Go), SVG and Motion on the web. No Rive file, no native module of its own.
 
 ```sh
 npx expo install persona-avatar react-native-reanimated react-native-gesture-handler @shopify/react-native-skia expo-haptics
@@ -34,11 +34,12 @@ The full guide is in the package's [README](packages/persona-avatar/README.md), 
 
 ## This repo
 
-| Path                      | What                                                                            |
-| ------------------------- | ------------------------------------------------------------------------------- |
-| `packages/persona-avatar` | The package: `src/core` (the pure scene), `src/native` (Skia), `src/web` (SVG). |
-| `site`                    | The site and the studio (Vite + React), deployed to GitHub Pages from `main`.   |
-| `docs/design.md`          | The design.                                                                     |
+| Path                      | What                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| `packages/persona-avatar` | The package: `src/core` (the pure scene), `src/native` (Skia), `src/web` (SVG).    |
+| `site`                    | The site and the studio (Vite + React), deployed to GitHub Pages from `main`.      |
+| `docs/design.md`          | The design.                                                                        |
+| `site/src/vendor/bloub`   | [bloub](https://github.com/jeremy-prt/bloub)'s engine (MIT), for the pitch's blob. |
 
 ```sh
 bun install

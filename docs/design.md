@@ -6,7 +6,7 @@
 
 ## Why
 
-Every AI product ships with the same glowing blob; Persona is the next step after it. The owner shared [a clip from alanomrv on X](https://x.com/alanomrv/status/2130294575193641092): an assistant with a **3D head and a 2D body, both driven by one joystick**, made in Rive. It started inside tabcn and became its own project once it outgrew a tab-bar library.
+Every AI product ships a glowing orb or a blob; Persona is the next step after both. The owner shared [a clip from alanomrv on X](https://x.com/alanomrv/status/2130294575193641092): an assistant with a **3D head and a 2D body, both driven by one joystick**, made in Rive. It started inside tabcn and became its own project once it outgrew a tab-bar library.
 
 The first build was drawn from the one-line description alone (X would not serve the page) and came out as a cartoon with a face. It was wrong; this document describes the rebuild from the clip.
 
@@ -121,7 +121,7 @@ The same names on both entries:
 
 ### 8. States with motion, exact frames, colours of your own, and a studio (0.3)
 
-The owner set the bar with [bloub](https://github.com/jeremy-prt/bloub) by Jérémy (MIT): a recreation of another avatar that is a tool people use, not a page they look at. What makes it good, and what we take as rules of our own (no code, assets, layout or names taken from it):
+The owner set the bar with [bloub](https://github.com/jeremy-prt/bloub) by Jérémy (MIT): a recreation of another avatar that is a tool people use, not a page they look at. What makes it good, and what we take as rules of our own (no code, assets, layout or names taken from it in the package or the studio):
 
 1. **The drawing is a function of time.** Their engine samples any moment exactly, so thumbnails, a board of every state and exports all match the live figure. Ours: a deterministic **player** in `core/player.ts` steps everything the live renderer animates (the three stick springs, the expression's spring, the lids, glances, blinks, breathing, drift and the pulse) at a fixed step from a seed. `<Persona at={seconds}>` draws one exact moment with no animation loop; exports step the same player frame by frame.
 2. **Some states move on their own.** Four new expressions carry an effect, drawn by `computeScene` as two new paths (`orbitBack`, behind the head, and `extras`, in front), so both renderers get them through `layers()` with no renderer code:
@@ -143,6 +143,10 @@ The owner set the bar with [bloub](https://github.com/jeremy-prt/bloub) by Jér�
 - **Phone:** the figure on top, Look / Script / Export as a segmented sheet below.
 
 **The arrival:** the figure wakes with its eyes shut and opens them. In the studio it then glances left and right and settles; on the landing page it skips the glance, because the face already follows the pointer there. Reduce motion skips the arrival.
+
+### 9. The pitch: an orb, a blob, then a face
+
+The landing page's scroll pitch puts Persona next to what assistants ship today, in three beats: "Every AI ships a glowing orb." over a sphere, "Or a blob." as it melts into a blob, and "Give yours a face." as the blob dissolves into Persona. The blob is the real thing: [bloub](https://github.com/jeremy-prt/bloub) by Jérémy Perret (MIT), whose framework-free engine is vendored unchanged in `site/src/vendor/bloub/` with its licence and source commit, drawn by a React port of its Vue renderer (`site/src/bloub.tsx`). It plays bloub's own sequence from its resting ball each time its beat comes on screen, in the page's ink. bloub recreates the x.ai bot avatar; neither is affiliated with Persona. Only the site uses it; the package never imports it.
 
 ## Verification
 

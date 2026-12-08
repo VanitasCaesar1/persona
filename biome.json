@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/lib", "!**/out", "!**/.next", "!**/*.svg"]
+    "includes": ["**", "!**/lib", "!**/out", "!**/.next", "!**/*.svg", "!**/vendor"]
   },
   "formatter": {
     "enabled": true,

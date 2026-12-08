@@ -2,17 +2,20 @@ import {
   type MotionValue,
   motion,
   useMotionValue,
+  useMotionValueEvent,
   useReducedMotion,
   useScroll,
   useTransform,
 } from 'motion/react';
 import { Persona, type PersonaPalette } from 'persona-avatar/web';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Bloub } from './bloub';
 import { CopyCommand } from './code';
 
 /**
- * The pitch, told by scrolling: the blob every assistant ships fills the screen, then dissolves
- * into a face, the next step after it. With reduced motion it is one still screen with both.
+ * The pitch, told by scrolling in three beats: the glowing orb assistants ship, melting into the
+ * blob the rest ship (bloub, by Jérémy Perret, MIT), dissolving into a face, the next step after
+ * both. With reduced motion it is one still screen with both.
  */
 export function Pitch({ palette, repo }: { palette: PersonaPalette; repo: string }) {
   const reduced = useReducedMotion();
@@ -21,6 +24,7 @@ export function Pitch({ palette, repo }: { palette: PersonaPalette; repo: string
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const [size, setSize] = useState(420);
+  const tone = useTone();
 
   useEffect(() => {
     const fit = () =>
@@ -46,25 +50,35 @@ export function Pitch({ palette, repo }: { palette: PersonaPalette; repo: string
     return () => window.removeEventListener('pointermove', move);
   }, [x, y]);
 
-  const blobScale = useTransform(p, [0, 0.3, 0.5], [1, 1.08, 0.2]);
-  const blobOpacity = useTransform(p, [0.32, 0.5], [1, 0]);
-  const blobBlur = useTransform(p, [0.3, 0.5], ['blur(0px)', 'blur(24px)']);
-  const faceOpacity = useTransform(p, [0.38, 0.56], [0, 1]);
-  const faceScale = useTransform(p, [0.38, 0.6], [0.7, 1]);
-  const faceBlur = useTransform(p, [0.38, 0.56], ['blur(24px)', 'blur(0px)']);
-  const lineOne = useTransform(p, [0.05, 0.3, 0.42], [1, 1, 0]);
-  const lineOneY = useTransform(p, [0.3, 0.42], ['0%', '-30%']);
-  const lineTwo = useTransform(p, [0.44, 0.56], [0, 1]);
-  const lineTwoY = useTransform(p, [0.44, 0.56], ['30%', '0%']);
-  const rest = useTransform(p, [0.7, 0.82], [0, 1]);
-  const restY = useTransform(p, [0.7, 0.82], [24, 0]);
+  // One: the orb. Two: it melts into a blob. Three: the blob dissolves into a face.
+  const orbOpacity = useTransform(p, [0.16, 0.3], [1, 0]);
+  const meltOpacity = useTransform(p, [0.16, 0.3], [0, 1]);
+  const orbSoften = useTransform(p, [0.16, 0.3], ['blur(0px)', 'blur(14px)']);
+  // bloub plays from its resting ball each time its beat comes on screen, and stops when it goes.
+  const [bloubOn, setBloubOn] = useState(false);
+  useMotionValueEvent(meltOpacity, 'change', (v) => setBloubOn(v > 0.02 && p.get() < 0.56));
+  useMotionValueEvent(p, 'change', (v) => setBloubOn(meltOpacity.get() > 0.02 && v < 0.56));
+  const blobScale = useTransform(p, [0, 0.36, 0.56], [1, 1.08, 0.2]);
+  const blobOpacity = useTransform(p, [0.42, 0.56], [1, 0]);
+  const blobBlur = useTransform(p, [0.4, 0.56], ['blur(0px)', 'blur(24px)']);
+  const faceOpacity = useTransform(p, [0.46, 0.62], [0, 1]);
+  const faceScale = useTransform(p, [0.46, 0.66], [0.7, 1]);
+  const faceBlur = useTransform(p, [0.46, 0.62], ['blur(24px)', 'blur(0px)']);
+  const lineOne = useTransform(p, [0.14, 0.22], [1, 0]);
+  const lineOneY = useTransform(p, [0.14, 0.22], ['0%', '-30%']);
+  const lineTwo = useTransform(p, [0.18, 0.28, 0.4, 0.48], [0, 1, 1, 0]);
+  const lineTwoY = useTransform(p, [0.18, 0.28, 0.4, 0.48], ['30%', '0%', '0%', '-30%']);
+  const lineThree = useTransform(p, [0.5, 0.6], [0, 1]);
+  const lineThreeY = useTransform(p, [0.5, 0.6], ['30%', '0%']);
+  const rest = useTransform(p, [0.72, 0.84], [0, 1]);
+  const restY = useTransform(p, [0.72, 0.84], [24, 0]);
 
   if (reduced) {
     return (
       <section className="pitch-still" aria-labelledby="pitch">
         <Persona x={x} y={y} expression="happy" size={size * 0.8} palette={palette} />
         <h2 id="pitch">
-          Every AI ships the same glowing blob. <em>Give yours a face.</em>
+          Every AI ships a glowing orb or a blob. <em>Give yours a face.</em>
         </h2>
         <Rest repo={repo} />
       </section>
@@ -76,9 +90,12 @@ export function Pitch({ palette, repo }: { palette: PersonaPalette; repo: string
       <div className="pitch-stage">
         <h2 id="pitch" className="pitch-lines">
           <Line opacity={lineOne} y={lineOneY}>
-            Every AI ships the same <span className="glow-word">glowing blob.</span>
+            Every AI ships a <span className="glow-word">glowing orb.</span>
           </Line>
           <Line opacity={lineTwo} y={lineTwoY}>
+            Or a <span className="glow-word">blob.</span>
+          </Line>
+          <Line opacity={lineThree} y={lineThreeY}>
             <em>Give yours a face.</em>
           </Line>
         </h2>
@@ -89,12 +106,11 @@ export function Pitch({ palette, repo }: { palette: PersonaPalette; repo: string
             style={{ scale: blobScale, opacity: blobOpacity, filter: blobBlur }}
             aria-hidden
           >
-            <span className="blob-glow" />
-            <span className="blob-body">
-              <i />
-              <i />
-              <i />
-            </span>
+            <motion.span className="blob-glow" style={{ opacity: orbOpacity }} />
+            <motion.span className="blob-bloub" style={{ opacity: meltOpacity }}>
+              <Bloub ink={tone.ink} paper={tone.paper} playing={bloubOn} />
+            </motion.span>
+            <motion.span className="blob-orb" style={{ opacity: orbOpacity, filter: orbSoften }} />
           </motion.div>
           <motion.div
             className="pitch-face"
@@ -147,4 +163,33 @@ function Rest({ repo }: { repo: string }) {
       </div>
     </>
   );
+}
+
+/**
+ * The page's ink and paper as #rrggbb, for bloub, which mixes them itself. Read from the theme
+ * tokens, and read again when the theme changes.
+ */
+function useTone() {
+  const [tone, setTone] = useState(readTone);
+  useEffect(() => {
+    const update = () => setTone(readTone());
+    const dark = matchMedia('(prefers-color-scheme: dark)');
+    dark.addEventListener('change', update);
+    const watch = new MutationObserver(update);
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => {
+      dark.removeEventListener('change', update);
+      watch.disconnect();
+    };
+  }, []);
+  return tone;
+}
+
+function readTone() {
+  const css = getComputedStyle(document.documentElement);
+  const hex = (name: string, fallback: string) => {
+    const v = css.getPropertyValue(name).trim();
+    return /^#[0-9a-f]{6}$/i.test(v) ? v : fallback;
+  };
+  return { ink: hex('--ink', '#111014'), paper: hex('--page', '#ffffff') };
 }
