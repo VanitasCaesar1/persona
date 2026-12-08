@@ -6,7 +6,7 @@ Push the dot and the eyes slide across the face first, the head swings round a b
 
 **[Try it live →](https://vanitascaesar1.github.io/persona/)**
 
-> **Status:** 0.1.0 is on npm. This README describes 0.3.0 on `main`, not yet published: the four moving states, `at`, `seed`, `toSvg`, `tintPalette` and the player are new in it. The web build is checked in headless WebKit. The React Native build (Skia) type-checks and its worklets compile, but it has **not yet been run on a simulator or a phone**, and Android is untried.
+> **Status:** 0.3.0 on npm. The four moving states, `at`, `seed`, `toSvg`, `tintPalette` and the player are new in it. The web build is checked in headless WebKit. The React Native build (Skia) type-checks and its worklets compile, but it has **not yet been run on a simulator or a phone**, and Android is untried.
 
 ## Install
 

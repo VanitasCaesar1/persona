@@ -1,7 +1,7 @@
 {
   "name": "persona-avatar",
-  "version": "0.1.0",
-  "description": "A face for your AI assistant: a 3D head on a soft 2D body, steered by one joystick, with ten expressions. React Native and the web.",
+  "version": "0.3.0",
+  "description": "A face for your AI assistant: a 3D head on a soft 2D body, steered by one joystick, with ten expressions and four states that move. React Native and the web.",
   "license": "MIT",
   "homepage": "https://vanitascaesar1.github.io/persona/",
   "bugs": {

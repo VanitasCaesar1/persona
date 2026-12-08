@@ -28,7 +28,7 @@ const y = useSharedValue(0);
 
 The full guide is in the package's [README](packages/persona-avatar/README.md), and the design, with what has and has not been verified, is in [`docs/design.md`](docs/design.md).
 
-> **Status:** 0.1.0 is on npm. `main` holds 0.3.0, not yet published: the four moving states, exact frames (`at`), `toSvg`, `tintPalette` and a deterministic player. The web build is tested in headless WebKit; the React Native build type-checks but has not yet run on a device.
+> **Status:** 0.3.0 on npm. New in it: the four moving states, exact frames (`at`), `toSvg`, `tintPalette` and a deterministic player. The web build is tested in headless WebKit; the React Native build type-checks but has not yet run on a device.
 
 **[Studio →](https://vanitascaesar1.github.io/persona/studio/)** Colour it on a round colour field, write a short script of lines and faces, and export a PNG, SVG, GIF or MP4. Everything runs in your browser.
 
