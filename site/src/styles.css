@@ -346,9 +346,123 @@ main {
   z-index: 1;
 }
 
-.figure > svg {
+/* The face itself is the way into focus. */
+.stage {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 40%;
+  background: none;
+  color: inherit;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.stage:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -12%;
+}
+
+.stage[aria-pressed="true"] {
+  cursor: zoom-out;
+}
+
+.stage > svg {
+  display: block;
   max-width: 100%;
   height: auto;
+}
+
+/* Focus: everything but the face fades and softens away; leaving brings it back. Animations,
+   so they win over the inline opacity motion leaves on some of these, and so no element's own
+   transitions are replaced. */
+html[data-focus="on"] {
+  overflow: hidden;
+}
+
+html[data-focus="on"] :is(.notch, .tagline, .wordmark, .bubble, .controls, .keys) {
+  animation: focus-away 0.32s var(--ease-out) forwards;
+  pointer-events: none;
+}
+
+html[data-focus="on"] :is(main > :not(.hero), footer) {
+  animation: focus-away-plain 0.32s var(--ease-out) forwards;
+  pointer-events: none;
+}
+
+html[data-focus="off"] :is(.notch, .tagline, .wordmark, .bubble, .controls, .keys) {
+  animation: focus-back 0.45s var(--ease-out) 0.08s backwards;
+}
+
+@keyframes focus-away {
+  to {
+    opacity: 0;
+    filter: blur(10px);
+  }
+}
+
+@keyframes focus-away-plain {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes focus-back {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+  }
+}
+
+/* The page's light dims round the face while focused. Under everything, with the veil, so the
+   figure's own box is dimmed too. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    60% 60% at 50% 50%,
+    transparent,
+    color-mix(in srgb, var(--page) 70%, transparent)
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s var(--ease-out);
+}
+
+html[data-focus="on"] body::after {
+  opacity: 1;
+}
+
+.focus-hint {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  z-index: 40;
+  margin: 0;
+  translate: -50% 0;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.focus-hint kbd {
+  margin-right: 4px;
+}
+
+.focus-hint .hint-touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .focus-hint .hint-fine {
+    display: none;
+  }
+
+  .focus-hint .hint-touch {
+    display: inline;
+  }
 }
 
 /* What it is saying: a bubble off the side of its head, its tail towards the face. */

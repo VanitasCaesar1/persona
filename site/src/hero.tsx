@@ -61,6 +61,12 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
   const [size, setSize] = useState(520);
   const [beat, setBeat] = useState(0);
   const [follow, setFollow] = useState(true);
+  /** Focus: everything else fades away and the face fills the screen. */
+  const [focused, setFocused] = useState(false);
+  const [lens, setLens] = useState({ x: 0, y: 0, scale: 1 });
+  const stage = useRef<HTMLButtonElement>(null);
+  const focusedRef = useRef(false);
+  focusedRef.current = focused;
   const step = SCRIPT[beat % SCRIPT.length] ?? SCRIPT[0];
 
   // The figure's width: as wide as fits, never wider than 560.
@@ -84,14 +90,17 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
 
   // It looks at the pointer, wherever it is on the page, except while someone is steering.
   useEffect(() => {
-    if (!follow || !matchMedia('(pointer: fine)').matches) return;
+    if ((!follow && !focused) || !matchMedia('(pointer: fine)').matches) return;
     const clamp = (v: number) => Math.max(-1, Math.min(1, v));
     const move = (event: PointerEvent) => {
       if (steering.current.pointer || steering.current.keys.size) return;
       const box = figure.current?.getBoundingClientRect();
       if (!box) return;
-      x.set(clamp((event.clientX - (box.left + box.width / 2)) / (window.innerWidth * 0.4)));
-      y.set(clamp((event.clientY - (box.top + box.height * 0.3)) / (window.innerHeight * 0.45)));
+      // Focused, the face is in the middle of the screen, wherever the figure was laid out.
+      const cx = focusedRef.current ? window.innerWidth / 2 : box.left + box.width / 2;
+      const cy = focusedRef.current ? window.innerHeight * 0.42 : box.top + box.height * 0.3;
+      x.set(clamp((event.clientX - cx) / (window.innerWidth * 0.4)));
+      y.set(clamp((event.clientY - cy) / (window.innerHeight * 0.45)));
     };
     window.addEventListener('pointermove', move);
     return () => {
@@ -99,7 +108,48 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
       animate(x, 0, { type: 'spring', stiffness: 180, damping: 20 });
       animate(y, 0, { type: 'spring', stiffness: 180, damping: 20 });
     };
-  }, [follow, x, y]);
+  }, [follow, focused, x, y]);
+
+  const enter = useCallback(() => {
+    const box = stage.current?.getBoundingClientRect();
+    if (!box) return;
+    const scale = Math.min(
+      (window.innerHeight * 0.86) / box.height,
+      (window.innerWidth * 0.94) / box.width,
+      2.2,
+    );
+    setLens({
+      x: window.innerWidth / 2 - (box.left + box.width / 2),
+      y: window.innerHeight / 2 - (box.top + box.height / 2),
+      scale,
+    });
+    setFocused(true);
+  }, []);
+
+  // While focused: the page is still, and a click anywhere, a scroll or a resize brings it back.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!focused) {
+      if (root.dataset.focus === 'on') root.dataset.focus = 'off';
+      return;
+    }
+    root.dataset.focus = 'on';
+    const leave = () => setFocused(false);
+    const click = (event: MouseEvent) => {
+      if (!stage.current?.contains(event.target as Node)) leave();
+    };
+    const wheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaY) > 24) leave();
+    };
+    window.addEventListener('click', click);
+    window.addEventListener('wheel', wheel, { passive: true });
+    window.addEventListener('resize', leave);
+    return () => {
+      window.removeEventListener('click', click);
+      window.removeEventListener('wheel', wheel);
+      window.removeEventListener('resize', leave);
+    };
+  }, [focused]);
 
   const typed = useTyped(
     auto && step ? step.line : captionFor(expression),
@@ -168,6 +218,8 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
       if (index >= 0) {
         const name = EXPRESSION_NAMES[index];
         if (name) choose(name);
+      } else if (key === 'escape' && focusedRef.current) {
+        setFocused(false);
       } else if (key === 'escape') {
         onTakeOver();
         onExpression('neutral');
@@ -206,16 +258,43 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
             text={typed}
             typing={Boolean(auto && step?.speaks && typed.length < step.line.length)}
           />
-          <Persona
-            x={x}
-            y={y}
-            blinkLeft={blinkLeft}
-            blinkRight={blinkRight}
-            expression={expression}
-            size={size}
-            palette={palette}
-          />
+          <motion.button
+            ref={stage}
+            type="button"
+            className="stage"
+            aria-pressed={focused}
+            aria-label={focused ? 'Leave focus' : 'Focus on Persona'}
+            onClick={() => (focused ? setFocused(false) : enter())}
+            initial={false}
+            animate={focused ? lens : { x: 0, y: 0, scale: 1 }}
+            transition={focused ? LENS_IN : LENS_OUT}
+          >
+            <Persona
+              x={x}
+              y={y}
+              blinkLeft={blinkLeft}
+              blinkRight={blinkRight}
+              expression={expression}
+              size={size}
+              palette={palette}
+            />
+          </motion.button>
         </div>
+        <AnimatePresence>
+          {focused ? (
+            <motion.p
+              className="focus-hint"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0, transition: { delay: 0.35, duration: 0.4 } }}
+              exit={{ opacity: 0, transition: { duration: 0.15 } }}
+            >
+              <span className="hint-fine">
+                <kbd>Esc</kbd> or click to return
+              </span>
+              <span className="hint-touch">Tap to return</span>
+            </motion.p>
+          ) : null}
+        </AnimatePresence>
       </div>
 
       <motion.div
@@ -299,6 +378,7 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
         <span>
           <kbd>Esc</kbd> neutral
         </span>
+        <span>click the face to focus</span>
       </p>
     </section>
   );
@@ -383,3 +463,6 @@ function Bubble({
 }
 
 const BUBBLE = { type: 'spring', stiffness: 420, damping: 34 } as const;
+/** Into focus on a soft spring; back out a little quicker. */
+const LENS_IN = { type: 'spring', stiffness: 170, damping: 24, mass: 1 } as const;
+const LENS_OUT = { type: 'spring', stiffness: 240, damping: 30 } as const;
