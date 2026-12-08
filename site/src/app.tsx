@@ -24,7 +24,13 @@ export function App() {
   // The joystick, frosted to sit in the glass dock.
   const pad: Partial<PersonaPalette> =
     scheme === 'dark'
-      ? { pad: 'rgba(255,255,255,0.06)', padEdge: 'rgba(255,255,255,0.1)' }
+      ? {
+          pad: 'rgba(255,255,255,0.05)',
+          padEdge: 'rgba(255,255,255,0.1)',
+          guide: 'rgba(255,255,255,0.1)',
+          dot: '#ff6f7d',
+          dotGlow: 'rgba(255,111,125,0.55)',
+        }
       : {
           pad: 'rgba(255,255,255,0.7)',
           padEdge: 'rgba(23,21,31,0.1)',
