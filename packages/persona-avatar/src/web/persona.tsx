@@ -8,6 +8,7 @@ import {
 import { type CSSProperties, useEffect, useId, useMemo, useRef } from 'react';
 import { createAttention, stepAttention } from '../core/attention';
 import { type FacePose, mixFace, type PersonaExpression, resolveFace } from '../core/expressions';
+import { sceneAt } from '../core/player';
 import {
   blurId,
   computeScene,
@@ -17,6 +18,7 @@ import {
   type PathKey,
   restInput,
   runs,
+  type Scene,
   VIEW,
 } from '../core/scene';
 import { IDLE, type PersonaPalette, SPRINGS } from '../core/theme';
@@ -42,6 +44,14 @@ export interface PersonaProps {
   idle?: boolean;
   /** Colours; defaults to the system's light or dark set. */
   palette?: Partial<PersonaPalette>;
+  /**
+   * Draw one exact moment instead of animating: the figure settled on `x`, `y` and `expression`
+   * and left alone this many seconds. Thumbnails and boards use it; the same `at` always draws the
+   * same frame.
+   */
+  at?: number;
+  /** Seeds its glances, so two personas with one seed glance alike. Used with `at`. Default 1. */
+  seed?: number;
   className?: string;
   style?: CSSProperties;
 }
@@ -50,7 +60,53 @@ export interface PersonaProps {
  * A 3D head on a 2D body. The eyes follow `x` and `y` first, the head a beat later with a little
  * overshoot, and the body last: the arms swing on the gap between them.
  */
-export function Persona({
+export function Persona(props: PersonaProps) {
+  return props.at === undefined ? <Live {...props} /> : <Still {...props} at={props.at} />;
+}
+
+/** One exact moment, drawn once. */
+function Still({
+  x,
+  y,
+  blinkLeft,
+  blinkRight,
+  expression,
+  size = 300,
+  idle = true,
+  palette: override,
+  at,
+  seed,
+  className,
+  style,
+}: PersonaProps & { at: number }) {
+  const palette = usePalette(override);
+  const id = useId();
+  const scene = computeScene(
+    sceneAt(
+      at,
+      {
+        x: x.get(),
+        y: y.get(),
+        expression,
+        blinkLeft: blinkLeft?.get(),
+        blinkRight: blinkRight?.get(),
+      },
+      { idle, seed },
+    ),
+  );
+  return (
+    <Drawing
+      palette={palette}
+      prefix={`persona-${id.replace(/:/g, '')}`}
+      scene={scene}
+      size={size}
+      className={className}
+      style={style}
+    />
+  );
+}
+
+function Live({
   x,
   y,
   blinkLeft,
@@ -248,6 +304,40 @@ export function Persona({
   }, [ex, ey, hx, hy, bx, by, blink, glanceBlink, breath, lidL, lidR, blend, phase, drift]);
 
   const first = computeScene({ ...restInput(), face: target });
+  return (
+    <Drawing
+      palette={palette}
+      prefix={prefix}
+      scene={first}
+      size={size}
+      className={className}
+      style={style}
+      paths={paths.current}
+    />
+  );
+}
+
+/**
+ * The SVG: gradients, blurs and the fade in `defs`, then each run of layers. The live persona
+ * keeps refs to the paths and repaints them; a still one draws `scene` and is done.
+ */
+function Drawing({
+  palette,
+  prefix,
+  scene,
+  size,
+  className,
+  style,
+  paths,
+}: {
+  palette: PersonaPalette;
+  prefix: string;
+  scene: Scene;
+  size: number;
+  className?: string;
+  style?: CSSProperties;
+  paths?: Record<string, SVGPathElement | null>;
+}) {
   const height = (size * VIEW.height) / VIEW.width;
   return (
     <svg
@@ -286,19 +376,20 @@ export function Persona({
             </linearGradient>
           );
         })}
-        {runs(layers(palette))
-          .filter((run) => run.blur > 0)
-          .map((run) => (
+        {/* One filter per blur, though several runs may share it. */}
+        {[...new Set(runs(layers(palette)).map((run) => run.blur))]
+          .filter((blur) => blur > 0)
+          .map((blur) => (
             <filter
-              key={run.blur}
-              id={`${prefix}-${blurId(run.blur)}`}
+              key={blur}
+              id={`${prefix}-${blurId(blur)}`}
               filterUnits="userSpaceOnUse"
               x={-100}
               y={-100}
               width={VIEW.width + 200}
               height={VIEW.height + 200}
             >
-              <feGaussianBlur stdDeviation={run.blur} />
+              <feGaussianBlur stdDeviation={blur} />
             </filter>
           ))}
         <mask id={`${prefix}-mask`} maskUnits="userSpaceOnUse" {...MASK}>
@@ -310,12 +401,16 @@ export function Persona({
           const drawn = run.layers.map((layer) => (
             <path
               key={layer.key}
-              ref={(node) => {
-                paths.current[layer.key] = node;
-              }}
+              ref={
+                paths
+                  ? (node) => {
+                      paths[layer.key] = node;
+                    }
+                  : undefined
+              }
               data-path={layer.path}
               data-glow={layer.glow ? layer.opacity : undefined}
-              d={first[layer.path]}
+              d={scene[layer.path]}
               fill={layer.gradient ? `url(#${prefix}-${layer.gradient})` : layer.fill}
               stroke={
                 layer.strokeGradient ? `url(#${prefix}-${layer.strokeGradient})` : layer.stroke
@@ -323,7 +418,9 @@ export function Persona({
               strokeWidth={layer.strokeWidth}
               strokeLinecap="round"
               strokeLinejoin="round"
-              opacity={layer.opacity}
+              opacity={
+                layer.glow ? Math.min(1, ((layer.opacity ?? 1) * scene.glow) / 0.75) : layer.opacity
+              }
             />
           ));
           return run.blur > 0 ? (

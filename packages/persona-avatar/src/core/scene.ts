@@ -49,7 +49,9 @@ export type PathKey =
   | 'face'
   | 'bloomL'
   | 'bloomR'
-  | 'eyes';
+  | 'eyes'
+  | 'orbitBack'
+  | 'extras';
 export type Scene = Record<PathKey, string> & { glow: number };
 
 export type GradientId =
@@ -363,6 +365,8 @@ export function layers(p: PersonaPalette): readonly LayerStyle[] {
     // One wide band of light just inside the edge, blurred into a smooth glow: yellow up the
     // neck, the page's own colour over the shoulders so they feather into it.
     edge('edge', 'edge', 'bodyEdge', EDGE * 2, 0.6),
+    // The loading dots while they pass behind the head: dimmer, and hidden by it.
+    { key: 'orbitBack', path: 'orbitBack', fill: p.eye, opacity: 0.55, blur: 1.5 },
     { key: 'headBase', path: 'head', fill: p.headEye, gradient: 'headBase' },
     {
       key: 'face',
@@ -393,6 +397,16 @@ export function layers(p: PersonaPalette): readonly LayerStyle[] {
       blur: 3,
     },
     { key: 'eyes', path: 'eyes', fill: p.eye },
+    // The loading dots in front of the head and the notification's ping, with their own light.
+    {
+      key: 'extrasGlow',
+      path: 'extras',
+      fill: p.eyeLight,
+      opacity: 0.7,
+      glow: true,
+      blur: 8,
+    },
+    { key: 'extras', path: 'extras', fill: p.eye },
     // Specks of light drifting up past the head.
     { key: 'motes', path: 'motes', fill: p.mote, opacity: 0.85, blur: 2 },
   ];
@@ -715,6 +729,24 @@ const MOTES = [
 ] as const;
 /** The body's edge light: each stroke inset by half its width, so all of them end at the edge. */
 const EDGE = 11;
+/**
+ * The loading ring, a halo round the crown: its width against the head's, how flat it is, how far
+ * down the head it sits (0 the top), and each dot's radius.
+ */
+const ORBIT_WIDTH = 1.45;
+const ORBIT_FLAT = 0.3;
+const ORBIT_DROP = 0.2;
+const ORBIT_DOT = 15;
+/** The notification: the dot's radius and how far its ripple spreads. */
+const PING_DOT = 11;
+const PING_SPREAD = 46;
+
+/** A circle as a path, drawn clockwise or the other way (a ring is one of each). */
+function circle(x: number, y: number, r: number, back = false): string {
+  'worklet';
+  const sweep = back ? 1 : 0;
+  return `M${n1(x - r)} ${n1(y)}a${n1(r)} ${n1(r)} 0 1 ${sweep} ${n1(r * 2)} 0a${n1(r)} ${n1(r)} 0 1 ${sweep} ${n1(-r * 2)} 0Z`;
+}
 
 /** Rounds a polygon's corners by cutting each one (Chaikin), so the outline has no kinks. */
 function rounded(pts: readonly Pt[], passes: number): Pt[] {
@@ -736,7 +768,13 @@ function rounded(pts: readonly Pt[], passes: number): Pt[] {
 
 export function computeScene(i: SceneInput): Scene {
   'worklet';
-  const { ex, ey, hx, hy, bx, by, blinkL, blinkR, face, phase, breath, drift } = i;
+  const { ex, ey, hx, hy, bx, by, face, phase, breath, drift } = i;
+  // Shut eyes (asleep) sit on top of every blink.
+  const shut = face.shut ?? 0;
+  const blinkL = Math.max(i.blinkL, shut);
+  const blinkR = Math.max(i.blinkR, shut);
+  const orbit = face.orbit ?? 0;
+  const ping = face.ping ?? 0;
 
   // Idle drift: a slow float and a slower sway, out of step so the motion never repeats exactly.
   const float = Math.sin((drift / FLOAT_S) * Math.PI * 2);
@@ -767,7 +805,12 @@ export function computeScene(i: SceneInput): Scene {
     face.nod +
     pulse * 0.025 -
     Math.min(1, Math.abs(turning)) * ARC_DIP;
-  const roll = hx * ROLL + face.tilt + sway * 0.014 + clamp(turning, -1, 1) * ARC_LEAN;
+  const roll =
+    hx * ROLL +
+    face.tilt +
+    sway * 0.014 +
+    clamp(turning, -1, 1) * ARC_LEAN +
+    (face.shake ?? 0) * Math.sin(turn * 2.3 + 0.4);
   const cam: Cam = {
     jx: HEAD_X + dx * 0.6 + hx * SLIDE + sway * 3,
     jy: HEAD_Y + PIVOT + dy * 0.8 + hy * 18 - breath * 3 - float * 6,
@@ -788,10 +831,63 @@ export function computeScene(i: SceneInput): Scene {
     }
   }
   const head = closedSmooth(rounded(hull(cloud), 2));
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const p of cloud) {
+    if (p[0] < minX) minX = p[0];
+    if (p[0] > maxX) maxX = p[0];
+    if (p[1] < minY) minY = p[1];
+    if (p[1] > maxY) maxY = p[1];
+  }
+  const headCx = (minX + maxX) / 2;
+  const headCy = (minY + maxY) / 2;
+  const headW = maxX - minX;
+  const headH = maxY - minY;
+
+  // --- loading: three dots on a tilted halo round the crown; the near half passes in front
+  let orbitBack = '';
+  let extras = '';
+  const spin = turn;
+  if (orbit > 0.01) {
+    const rx = (headW / 2) * ORBIT_WIDTH;
+    const ry = rx * ORBIT_FLAT;
+    const cr = Math.cos(roll);
+    const sr = Math.sin(roll);
+    for (let k = 0; k < 3; k++) {
+      const a = spin + (k * Math.PI * 2) / 3;
+      const lx = rx * Math.cos(a);
+      const ly = ry * Math.sin(a);
+      const x = headCx + lx * cr - ly * sr;
+      const y = minY + headH * ORBIT_DROP + lx * sr + ly * cr;
+      const near = Math.sin(a);
+      const r = ORBIT_DOT * orbit * (1 + 0.28 * near);
+      if (r < 0.3) continue;
+      if (near >= 0) extras += circle(x, y, r);
+      else orbitBack += circle(x, y, r);
+    }
+  }
+
+  // --- notify: a dot beside the head, a ripple spreading from it on the pulse's clock
+  if (ping > 0.01) {
+    const x = headCx + headW * 0.62;
+    const y = headCy - headH * 0.36;
+    const r = PING_DOT * ping * (1 + 0.08 * Math.sin(turn * 2));
+    extras += circle(x, y, r);
+    const f = phase - Math.floor(phase);
+    const ring = r + 4 + PING_SPREAD * f;
+    const width = 5 * (1 - f) * ping;
+    if (width > 0.3) extras += circle(x, y, ring) + circle(x, y, ring - width, true);
+  }
 
   // --- eyes: they slide ahead of the head, each blinks on its own, the expression shapes them
-  const lead = clamp((ex - hx) * 0.8 + face.lookX * 0.14, -0.26, 0.26);
-  const eyeV = EYE_V - clamp((ey - hy) * 0.16 + face.lookY * 0.08, -0.16, 0.16);
+  // While loading, the eyes follow the leading dot round.
+  const chase = orbit * Math.cos(spin);
+  const lead = clamp((ex - hx) * 0.8 + face.lookX * 0.14 + chase * 0.18, -0.26, 0.26);
+  const eyeV =
+    EYE_V -
+    clamp((ey - hy) * 0.16 + face.lookY * 0.08 - orbit * Math.sin(spin) * 0.04, -0.16, 0.16);
   const swell = 1 + 0.05 * pulse;
   const eye = (side: number, blink: number, pose: FacePose['left']): Pt[] => {
     'worklet';
@@ -886,6 +982,8 @@ export function computeScene(i: SceneInput): Scene {
     bloomL: bloom(left, 1.12, 16),
     bloomR: bloom(right, 1.12, 16),
     eyes,
+    orbitBack: orbitBack || EMPTY,
+    extras: extras || EMPTY,
     glow,
   };
 }

@@ -30,6 +30,7 @@ import {
 } from 'react-native-reanimated';
 import { createAttention, stepAttention } from '../core/attention';
 import { type FacePose, mixFace, type PersonaExpression, resolveFace } from '../core/expressions';
+import { sceneAt } from '../core/player';
 import {
   computeScene,
   type GradientSpec,
@@ -66,6 +67,13 @@ export interface PersonaProps {
   idle?: boolean;
   /** Colours; defaults to the system's light or dark set. */
   palette?: Partial<PersonaPalette>;
+  /**
+   * Draw one exact moment instead of animating: the figure settled on `x`, `y` and `expression`
+   * and left alone this many seconds. The same `at` always draws the same frame.
+   */
+  at?: number;
+  /** Seeds its glances. Used with `at`. Default 1. */
+  seed?: number;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -82,10 +90,34 @@ export function Persona({
   size = 300,
   idle = true,
   palette: override,
+  at,
+  seed: stillSeed,
   style,
 }: PersonaProps) {
   const palette = usePalette(override);
   const reduced = useReducedMotion();
+  // `at`: one exact moment, worked out once here; nothing below animates it.
+  const key = typeof expression === 'object' ? JSON.stringify(expression) : (expression ?? '');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `expression`'s contents.
+  const still = useMemo(
+    () =>
+      at === undefined
+        ? null
+        : computeScene(
+            sceneAt(
+              at,
+              {
+                x: x.value,
+                y: y.value,
+                expression,
+                blinkLeft: blinkLeft?.value,
+                blinkRight: blinkRight?.value,
+              },
+              { idle, seed: stillSeed },
+            ),
+          ),
+    [at, key, idle, stillSeed, x, y, blinkLeft, blinkRight],
+  );
 
   // A glance when it is left alone, added to the stick: the eyes take all of it, the head part.
   const seed = useRef(Math.floor(Math.random() * 4294967295) + 1).current;
@@ -135,7 +167,6 @@ export function Persona({
   const lidR = useDerivedValue(() => withSpring(blinkRight?.value ?? 0, springs.eyes));
 
   // The expression blends from wherever the face is now to the new pose.
-  const key = typeof expression === 'object' ? JSON.stringify(expression) : (expression ?? '');
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `expression`'s contents.
   const target = useMemo(() => resolveFace(expression), [key]);
   const from = useSharedValue<FacePose>(target);
@@ -157,6 +188,7 @@ export function Persona({
   const drift = useSharedValue(0);
   const drifting = idle && !reduced;
   useFrameCallback((frame) => {
+    if (still) return;
     const dt = (frame.timeSincePreviousFrame ?? 16) / 1000;
     if (!reduced) {
       // Glances and the blink that comes with a big jump of the gaze.
@@ -177,21 +209,23 @@ export function Persona({
     phase.value = (phase.value + dt * rate) % 1000;
   });
 
-  const scene = useDerivedValue(() =>
-    computeScene({
-      ex: ex.value,
-      ey: ey.value,
-      hx: hx.value,
-      hy: hy.value,
-      bx: bx.value,
-      by: by.value,
-      blinkL: Math.max(blink.value, glanceBlink.value, lidL.value),
-      blinkR: Math.max(blink.value, glanceBlink.value, lidR.value),
-      face: mixFace(from.value, to.value, blend.value),
-      phase: phase.value,
-      breath: breath.value,
-      drift: drift.value,
-    }),
+  const scene = useDerivedValue(
+    () =>
+      still ??
+      computeScene({
+        ex: ex.value,
+        ey: ey.value,
+        hx: hx.value,
+        hy: hy.value,
+        bx: bx.value,
+        by: by.value,
+        blinkL: Math.max(blink.value, glanceBlink.value, lidL.value),
+        blinkR: Math.max(blink.value, glanceBlink.value, lidR.value),
+        face: mixFace(from.value, to.value, blend.value),
+        phase: phase.value,
+        breath: breath.value,
+        drift: drift.value,
+      }),
   );
 
   // Every path the layers draw is parsed once per frame, with its bounds for the gradients.

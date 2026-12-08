@@ -34,6 +34,14 @@ export interface FacePose {
   pulse: number;
   /** Pulses per second. */
   rate: number;
+  /** 0 to 1: three dots circling the head, the eyes following the leading one. Runs on the pulse's clock. */
+  orbit?: number;
+  /** 0 to 1: a dot pinging beside the head, with a ripple. Runs on the pulse's clock. */
+  ping?: number;
+  /** 0 to 1: both eyes shut, on top of the blinks. */
+  shut?: number;
+  /** A fine tremble of the head, in radians of roll. Runs on the pulse's clock. */
+  shake?: number;
 }
 
 export type PersonaExpression =
@@ -46,7 +54,11 @@ export type PersonaExpression =
   | 'curious'
   | 'thinking'
   | 'listening'
-  | 'speaking';
+  | 'speaking'
+  | 'loading'
+  | 'notify'
+  | 'asleep'
+  | 'alert';
 
 const EYE: EyePose = { open: 1, size: 1, smile: 0, inner: 0, outer: 0, flat: 0 };
 
@@ -72,7 +84,10 @@ function face(
   };
 }
 
-/** The built-in expressions. An assistant's states are the last three. */
+/**
+ * The built-in expressions. An assistant's states come after the moods: listening and speaking,
+ * then four with motion of their own (loading, notify, asleep, alert).
+ */
 export const EXPRESSIONS: Readonly<Record<PersonaExpression, FacePose>> = {
   neutral: face({}),
   happy: face({ smile: 1, size: 1.06 }, { glow: 0.95, tilt: 0.06, nod: 0.07 }),
@@ -99,6 +114,19 @@ export const EXPRESSIONS: Readonly<Record<PersonaExpression, FacePose>> = {
   ),
   listening: face({ open: 1.05 }, { glow: 0.85, tilt: 0.05, pulse: 0.16, rate: 0.75 }),
   speaking: face({}, { glow: 0.82, pulse: 0.3, rate: 3.4 }),
+  loading: face({ open: 0.96 }, { glow: 0.8, nod: 0.04, pulse: 0.06, rate: 0.7, orbit: 1 }),
+  notify: face(
+    { open: 1.1, size: 1.04 },
+    { glow: 0.9, tilt: -0.07, lookX: 0.55, lookY: -0.45, pulse: 0.08, rate: 0.9, ping: 1 },
+  ),
+  asleep: face(
+    { size: 0.96 },
+    { glow: 0.22, tilt: 0.16, nod: -0.22, lookY: 0.4, pulse: 0.1, rate: 0.2, shut: 1 },
+  ),
+  alert: face(
+    { open: 1.4, size: 1.12 },
+    { glow: 1, nod: 0.16, pulse: 0.22, rate: 5.2, shake: 0.018 },
+  ),
 };
 
 /** Every built-in expression's name, in a sensible order for a picker. */
@@ -127,7 +155,7 @@ function mixEye(a: EyePose, b: EyePose, t: number): EyePose {
 /** The pose `t` of the way from `a` to `b`. A spring's overshoot carries a little past `b`. */
 export function mixFace(a: FacePose, b: FacePose, t: number): FacePose {
   'worklet';
-  return {
+  const out: FacePose = {
     left: mixEye(a.left, b.left, t),
     right: mixEye(a.right, b.right, t),
     glow: a.glow + (b.glow - a.glow) * t,
@@ -138,4 +166,17 @@ export function mixFace(a: FacePose, b: FacePose, t: number): FacePose {
     pulse: a.pulse + (b.pulse - a.pulse) * t,
     rate: a.rate + (b.rate - a.rate) * t,
   };
+  // The effects only when either pose has them, so a 0.2 pose blends to exactly itself.
+  if (a.orbit !== undefined || b.orbit !== undefined) out.orbit = mix(a.orbit, b.orbit, t);
+  if (a.ping !== undefined || b.ping !== undefined) out.ping = mix(a.ping, b.ping, t);
+  if (a.shut !== undefined || b.shut !== undefined) out.shut = mix(a.shut, b.shut, t);
+  if (a.shake !== undefined || b.shake !== undefined) out.shake = mix(a.shake, b.shake, t);
+  return out;
+}
+
+/** An optional field's blend; missing is 0. */
+function mix(a: number | undefined, b: number | undefined, t: number): number {
+  'worklet';
+  const from = a ?? 0;
+  return from + ((b ?? 0) - from) * t;
 }

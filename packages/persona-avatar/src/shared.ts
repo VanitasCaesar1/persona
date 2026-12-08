@@ -8,6 +8,14 @@ export {
   mixFace,
   type PersonaExpression,
 } from './core/expressions';
+export {
+  createPlayer,
+  type Player,
+  type PlayerInput,
+  type PlayerOptions,
+  sceneAt,
+  stepPlayer,
+} from './core/player';
 export type {
   GradientId,
   GradientSpec,
@@ -18,4 +26,6 @@ export type {
   Stop,
 } from './core/scene';
 export { computeScene, gradients, layers, restInput, VIEW } from './core/scene';
+export { type SvgOptions, toSvg } from './core/svg';
 export { darkPalette, lightPalette, type PersonaPalette } from './core/theme';
+export { type Tint, tintPalette } from './core/tint';

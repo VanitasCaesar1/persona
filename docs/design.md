@@ -104,7 +104,8 @@ The same names on both entries:
 - `PersonaJoystick`: the dark pad and glowing dot. Writes `x` and `y`. The dot springs back to centre. Screen readers adjust it. Haptic tick at the edge on a phone; arrow keys on the web.
 - `PersonaStage`: both, with their own values.
 - `EXPRESSIONS`, `EXPRESSION_NAMES`, `mixFace`, and the types `PersonaExpression`, `FacePose`, `EyePose`.
-- `lightPalette`, `darkPalette`, `PersonaPalette`.
+- `lightPalette`, `darkPalette`, `PersonaPalette`, and `tintPalette` (0.3).
+- `createPlayer`, `stepPlayer` and `toSvg` (0.3): exact frames and SVG output.
 
 ### 6. Layout in the package
 
@@ -118,8 +119,33 @@ The same names on both entries:
 - Speech and lip sync, and more than one character.
 - A native example app; the site's live demo is the web build.
 
+### 8. States with motion, exact frames, colours of your own, and a studio (0.3)
+
+The owner set the bar with [bloub](https://github.com/jeremy-prt/bloub) by Jérémy (MIT): a recreation of another avatar that is a tool people use, not a page they look at. What makes it good, and what we take as rules of our own (no code, assets, layout or names taken from it):
+
+1. **The drawing is a function of time.** Their engine samples any moment exactly, so thumbnails, a board of every state and exports all match the live figure. Ours: a deterministic **player** in `core/player.ts` steps everything the live renderer animates (the three stick springs, the expression's spring, the lids, glances, blinks, breathing, drift and the pulse) at a fixed step from a seed. `<Persona at={seconds}>` draws one exact moment with no animation loop; exports step the same player frame by frame.
+2. **Some states move on their own.** Four new expressions carry an effect, drawn by `computeScene` as two new paths (`orbitBack`, behind the head, and `extras`, in front), so both renderers get them through `layers()` with no renderer code:
+   - `loading`: three dots circle the head on a tilted ring, passing behind it, and the eyes follow the leading one.
+   - `notify`: a dot pings beside the head with a ripple, and the eyes and head turn toward it.
+   - `asleep`: the eyes shut (`shut`), the head droops, the glow dims.
+   - `alert`: the eyes go wide, the head snaps up on the face spring's overshoot and trembles (`shake`).
+     The effects run on the pulse's clock (`phase`), so `SceneInput` keeps its shape. `FacePose` gains optional `orbit`, `ping`, `shut` and `shake` (0 when missing), so poses written for 0.2 still type-check. There are fourteen expressions; the first ten keep their order and keys.
+3. **You can make it yours.** `tintPalette(base, { head, body, aura })` derives a whole palette from up to three colours, keeping the light the default one has: the crown paler, the colour strongest at the eyes, warmer and lighter to the chin; the chest a cool ramp of the body colour; the aura and motes from the aura colour. Done in OKLCH so lightness holds as the hue changes.
+4. **What you make, you can take away.** `toSvg(input, palette, { size, background })` writes one moment as a standalone SVG string (gradients, blurs and the fade inline), for files, servers and rasterising.
+
+**The studio** (`site/studio/`, its own page at `/persona/studio/`, linked from the notch). Its layout is ours, built from Persona's own pieces, not theirs:
+
+- **Centre:** the figure on its stage, with the speech bubble showing the current line, the joystick under it and a transport (play, time).
+- **Left, Look:** a colour field in the spirit of Arc's theme picker: a soft round pad of colour where you drag up to three points (head, body, aura), a glow slider and a row of presets; expressions as live thumbnails drawn with `at`; switches for idle, aura and motes; the background.
+- **Right, Script:** an assistant's conversation as a list of beats (expression, a line, how long it holds, where it looks), each a bubble. Add, reorder (drag, or Alt with the arrows), delete with undo; start from a preset. It plays on the figure.
+- **Export,** as a share sheet: PNG or SVG of this moment, GIF or MP4 of the script, at a chosen size and background. GIF and MP4 encoders load only when first used (`gifenc`, `mp4-muxer`; MP4 needs WebCodecs and is hidden without it).
+- **Kept between visits** in `localStorage` (wrapped, so a private window still works). **Links:** `#face=<name>` opens on an expression, `#script=<data>` opens a shared script, `#board` shows every expression frozen side by side.
+- **Phone:** the figure on top, Look / Script / Export as a segmented sheet below.
+
+**The arrival:** the figure wakes with its eyes shut and opens them. In the studio it then glances left and right and settles; on the landing page it skips the glance, because the face already follows the pointer there. Reduce motion skips the arrival.
+
 ## Verification
 
-- `bun run check`: Biome, `tsc` on the package and the site, 34 tests (`bun test`: glances, their reach and seeding, no glances when not alive, input ending a glance, one blink for a big jump and none for slow steering, the arcing turn, finite paths over the whole stick range and every expression, symmetry, the turn and slide, the chin leading, pitch, blinks and winks, the happy arch, wide and lidded eyes, lid slants, tilt and nod, the pulse, the blend, edge light inside the body, blooms round the eyes, both eyes on the face at a full turn, blur runs, eyes leading and the body lagging, breathing, drift, motes, the aura, and the mask fade), and the package build (bob).
+- `bun run check`: Biome, `tsc` on the package and the site, 52 tests (`bun test`: the player giving the same frame however its time is chunked, the four moving states drawing finite paths, `toSvg`, `tintPalette`, glances, their reach and seeding, no glances when not alive, input ending a glance, one blink for a big jump and none for slow steering, the arcing turn, finite paths over the whole stick range and every expression, symmetry, the turn and slide, the chin leading, pitch, blinks and winks, the happy arch, wide and lidded eyes, lid slants, tilt and nod, the pulse, the blend, edge light inside the body, blooms round the eyes, both eyes on the face at a full turn, blur runs, eyes leading and the body lagging, breathing, drift, motes, the aura, and the mask fade), and the package build (bob).
 - Web: the site built and driven in headless WebKit (Playwright) at desktop and phone sizes, light and dark, with no console errors and no sideways scroll.
 - React Native: the Skia renderer type-checks and its worklets compile. **Not yet run on a simulator or phone**, and Android is untried. Check first: animated `SkPath` props, radial gradients on the non-square head and body, and blur cost per frame.
