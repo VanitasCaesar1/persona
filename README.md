@@ -44,4 +44,4 @@ bun run site    # the site, with the package from source
 bun run check   # lint, typecheck, tests, build
 ```
 
-MIT. Inspired by a clip [alanomrv shared on X](https://x.com/alanomrv/status/2130294575193641092), made in Rive.
+MIT. The original design is by [alanomrv](https://x.com/alanomrv), who made it in Rive ([the clip](https://x.com/alanomrv/status/2130294575193641092)). Persona rebuilds his idea in code so it can ship in React Native and web apps.

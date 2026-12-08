@@ -63,4 +63,4 @@ Reduce motion turns the floating, breathing, blinking and pulsing off, and expre
 
 The head is a 3D egg: round above its middle, tapering to a rounded chin pushed forward of the skull. Each frame its points are turned and projected with perspective, and its outline is the hull of them. The eyes sit on its surface, so they squash and slip round the edge as it turns. The body is flat on purpose. `src/core/scene.ts` is one pure function from the stick, the expression and an idle clock to a handful of SVG paths, shared by both entries: Skia draws them on React Native (GPU blur, masks and gradients on the UI thread), SVG on the web. The design is in [`docs/design.md`](https://github.com/VanitasCaesar1/persona/blob/main/docs/design.md).
 
-MIT. Inspired by a clip [alanomrv shared on X](https://x.com/alanomrv/status/2130294575193641092), made in Rive.
+MIT. The original design is by [alanomrv](https://x.com/alanomrv), who made it in Rive ([the clip](https://x.com/alanomrv/status/2130294575193641092)). Persona rebuilds his idea in code so it can ship in React Native and web apps.

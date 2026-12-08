@@ -245,8 +245,9 @@ export function Assistant() {
 
       <footer>
         <p>
-          MIT · Inspired by a Rive clip{' '}
-          <a href="https://x.com/alanomrv/status/2130294575193641092">alanomrv shared on X</a>.
+          MIT · Original design by <a href="https://x.com/alanomrv">alanomrv</a>, made in Rive (
+          <a href="https://x.com/alanomrv/status/2130294575193641092">the clip</a>). Persona
+          rebuilds it in code.
         </p>
         <a href={REPO}>github.com/VanitasCaesar1/persona</a>
       </footer>
