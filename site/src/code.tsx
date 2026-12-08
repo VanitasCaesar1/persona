@@ -1,5 +1,7 @@
+import { motion } from 'motion/react';
 import type React from 'react';
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { REVEAL_SPRING, RISE_IN, useReveal } from './reveal';
 
 /** A button that copies its text, and says so for a moment. */
 function useCopy() {
@@ -75,6 +77,7 @@ function highlight(code: string) {
 export function Install({ tabs }: { tabs: Tab[] }) {
   const [active, setActive] = useState(0);
   const [copied, copy] = useCopy();
+  const steps = useReveal(0.12, 0.15);
   const tab = tabs[active] ?? tabs[0];
   if (!tab) return null;
   return (
@@ -92,15 +95,15 @@ export function Install({ tabs }: { tabs: Tab[] }) {
           </button>
         ))}
       </div>
-      <ol className="steps">
-        <li>
+      <motion.ol className="steps" {...steps}>
+        <motion.li variants={RISE_IN} transition={REVEAL_SPRING}>
           <span className="step-no">1</span>
           <div>
             <h3>Add the package</h3>
             <CopyCommand command={tab.command} />
           </div>
-        </li>
-        <li>
+        </motion.li>
+        <motion.li variants={RISE_IN} transition={REVEAL_SPRING}>
           <span className="step-no">2</span>
           <div>
             <h3>Give it a stick to follow</h3>
@@ -116,15 +119,15 @@ export function Install({ tabs }: { tabs: Tab[] }) {
               </pre>
             </div>
           </div>
-        </li>
-        <li>
+        </motion.li>
+        <motion.li variants={RISE_IN} transition={REVEAL_SPRING}>
           <span className="step-no">3</span>
           <div>
             <h3>Steer it with anything</h3>
             <p className="note">{tab.note}</p>
           </div>
-        </li>
-      </ol>
+        </motion.li>
+      </motion.ol>
     </div>
   );
 }

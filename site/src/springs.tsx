@@ -1,7 +1,8 @@
-import { animate, useMotionValue, useSpring } from 'motion/react';
+import { animate, motion, useMotionValue, useSpring } from 'motion/react';
 import { Persona, type PersonaPalette } from 'persona-avatar/web';
 import { useEffect, useRef } from 'react';
 import { Heading } from './heading';
+import { FROM_LEFT, FROM_RIGHT, REVEAL_SPRING, RISE_IN, useReveal } from './reveal';
 
 /** The library's own springs (core/theme.ts SPRINGS), so the trace shows what the figure does. */
 const SPRINGS = {
@@ -139,21 +140,28 @@ export function Springs({ palette }: { palette: PersonaPalette }) {
     };
   }, [x, y, eyes, head, body]);
 
+  const reveal = useReveal(0.12, 0.25);
+  const rows = useReveal(0.07, 0.4);
   return (
-    <section ref={root} className="springs" aria-labelledby="springs-title">
+    <motion.section ref={root} className="springs" aria-labelledby="springs-title" {...reveal}>
       <div className="springs-copy">
         <Heading id="springs-title" plain="One input," accent="three springs." />
-        <p className="sub">
+        <motion.p className="sub" variants={RISE_IN} transition={REVEAL_SPRING}>
           The stick only says where to look. Each part gets there on its own spring, so the figure
           moves like something with weight.
-        </p>
+        </motion.p>
       </div>
 
-      <div className="springs-stage" ref={stage}>
+      <motion.div
+        className="springs-stage"
+        ref={stage}
+        variants={FROM_LEFT}
+        transition={REVEAL_SPRING}
+      >
         <Persona x={x} y={y} expression="curious" size={360} palette={palette} idle={false} />
-      </div>
+      </motion.div>
 
-      <div className="springs-trace">
+      <motion.div className="springs-trace" variants={FROM_RIGHT} transition={REVEAL_SPRING}>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
           <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="axis" />
           <path ref={input} className="trace input" />
@@ -179,19 +187,24 @@ export function Springs({ palette }: { palette: PersonaPalette }) {
         ))}
         <span className="trace-edge top">right</span>
         <span className="trace-edge bottom">left</span>
-        <ol className="parts">
-          <li className="part input">
+        <motion.ol className="parts" {...rows}>
+          <motion.li className="part input" variants={RISE_IN} transition={REVEAL_SPRING}>
             <b>Stick</b>
             <span>Where you point. It jumps; nothing else does.</span>
-          </li>
+          </motion.li>
           {PARTS.map((part) => (
-            <li key={part.key} className={`part ${part.key}`}>
+            <motion.li
+              key={part.key}
+              className={`part ${part.key}`}
+              variants={RISE_IN}
+              transition={REVEAL_SPRING}
+            >
               <b>{part.name}</b>
               <span>{part.note}</span>
-            </li>
+            </motion.li>
           ))}
-        </ol>
-      </div>
-    </section>
+        </motion.ol>
+      </motion.div>
+    </motion.section>
   );
 }

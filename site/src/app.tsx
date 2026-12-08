@@ -1,4 +1,4 @@
-import { useMotionValue } from 'motion/react';
+import { motion, useMotionValue } from 'motion/react';
 import {
   darkPalette,
   lightPalette,
@@ -13,12 +13,16 @@ import { Heading } from './heading';
 import { Hero } from './hero';
 import { Notch } from './notch';
 import { Pitch } from './pitch';
+import { REVEAL_SPRING, RISE_IN, useReveal } from './reveal';
 import { Springs } from './springs';
 import { useScheme } from './theme';
 
 const REPO = 'https://github.com/VanitasCaesar1/persona';
 
 export function App() {
+  const titleIn = useReveal(0, 0.6);
+  const propsIn = useReveal(0.05, 0.15);
+  const footerIn = useReveal(0.1, 0.4);
   const [scheme, toggleScheme] = useScheme();
   const palette = scheme === 'dark' ? darkPalette : lightPalette;
   // The joystick, frosted to sit in the glass dock.
@@ -128,12 +132,12 @@ export function Assistant() {
         </section>
 
         <section id="api" className="api" aria-labelledby="api-title">
-          <div className="section-head">
-            <h2 id="api-title">
+          <motion.div className="section-head" {...titleIn}>
+            <motion.h2 id="api-title" variants={RISE_IN} transition={REVEAL_SPRING}>
               <code className="title-code">&lt;Persona /&gt;</code>
-            </h2>
-          </div>
-          <div className="props">
+            </motion.h2>
+          </motion.div>
+          <motion.div className="props" {...propsIn}>
             {(
               [
                 ['x, y', 'shared value', 'Where it looks, -1 to 1. Right and down are positive.'],
@@ -153,28 +157,33 @@ export function Assistant() {
                 ],
               ] as const
             ).map(([name, type, what]) => (
-              <div className="prop" key={name}>
+              <motion.div className="prop" key={name} variants={RISE_IN} transition={REVEAL_SPRING}>
                 <code>{name}</code>
                 <span className="type">{type}</span>
                 <p>{what}</p>
-              </div>
+              </motion.div>
             ))}
-          </div>
-          <p className="also">
-            Also exported: <code>PersonaJoystick</code> (the pad, with a haptic tick at the edge),{' '}
-            <code>PersonaStage</code> (both in one card), <code>EXPRESSIONS</code> and{' '}
-            <code>mixFace</code> (the poses and the blend between two), and{' '}
-            <code>lightPalette</code>, <code>darkPalette</code>. New in 0.3:{' '}
-            <code>tintPalette</code>, <code>toSvg</code> and <code>createPlayer</code>.
-          </p>
+            <motion.p className="also" variants={RISE_IN} transition={REVEAL_SPRING}>
+              Also exported: <code>PersonaJoystick</code> (the pad, with a haptic tick at the edge),{' '}
+              <code>PersonaStage</code> (both in one card), <code>EXPRESSIONS</code> and{' '}
+              <code>mixFace</code> (the poses and the blend between two), and{' '}
+              <code>lightPalette</code>, <code>darkPalette</code>. New in 0.3:{' '}
+              <code>tintPalette</code>, <code>toSvg</code> and <code>createPlayer</code>.
+            </motion.p>
+          </motion.div>
         </section>
       </main>
 
-      <footer>
-        <div className="footer-figure" aria-hidden>
+      <motion.footer {...footerIn}>
+        <motion.div
+          className="footer-figure"
+          aria-hidden
+          variants={RISE_IN}
+          transition={REVEAL_SPRING}
+        >
           <Persona x={still} y={still} expression="sleepy" size={150} palette={palette} />
-        </div>
-        <div className="footer-text">
+        </motion.div>
+        <motion.div className="footer-text" variants={RISE_IN} transition={REVEAL_SPRING}>
           <p>
             Original design by <a href="https://x.com/alanomrv">alanomrv</a>, made in Rive (
             <a href="https://x.com/alanomrv/status/2130294575193641092">the clip</a>). Persona
@@ -183,8 +192,8 @@ export function Assistant() {
           <p className="footer-meta">
             MIT · <a href={REPO}>github.com/VanitasCaesar1/persona</a>
           </p>
-        </div>
-      </footer>
+        </motion.div>
+      </motion.footer>
 
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>
         <defs>
