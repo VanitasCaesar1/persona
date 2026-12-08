@@ -29,7 +29,8 @@ export interface PersonaJoystickProps {
 
 /**
  * A pad and a knob. The knob follows the finger inside the pad and springs back to the middle
- * with a little overshoot. Screen readers nudge it left, right, up or down with actions.
+ * with a little overshoot; a tether from the middle shows which way it points, and the knob glows
+ * brighter the further it goes. Screen readers nudge it left, right, up or down with actions.
  */
 export function PersonaJoystick({
   x,
@@ -40,11 +41,12 @@ export function PersonaJoystick({
   style,
 }: PersonaJoystickProps) {
   const palette = usePalette(override);
-  const knobSize = Math.round(size * 0.15);
-  const reach = size / 2 - knobSize / 2 - size * 0.06;
+  const knobSize = Math.round(size * 0.2);
+  const reach = size / 2 - knobSize / 2 - size * 0.07;
   const kx = useSharedValue(0);
   const ky = useSharedValue(0);
   const atEdge = useSharedValue(false);
+  const held = useSharedValue(0);
   const nudge = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => () => clearTimeout(nudge.current), []);
@@ -75,8 +77,14 @@ export function PersonaJoystick({
           'worklet';
           cancelAnimation(kx);
           cancelAnimation(ky);
-          kx.value = e.x - size / 2;
-          ky.value = e.y - size / 2;
+          // A touch near a corner starts the knob at its reach, not beyond it.
+          const dx = e.x - size / 2;
+          const dy = e.y - size / 2;
+          const d = Math.hypot(dx, dy);
+          const k = d > reach ? reach / d : 1;
+          kx.value = dx * k;
+          ky.value = dy * k;
+          held.value = withSpring(1, springs.eyes);
         })
         .onUpdate((e) => {
           'worklet';
@@ -93,15 +101,34 @@ export function PersonaJoystick({
         .onFinalize(() => {
           'worklet';
           atEdge.value = false;
+          held.value = withSpring(0, springs.eyes);
           kx.value = withSpring(0, springs.knob);
           ky.value = withSpring(0, springs.knob);
         }),
-    [kx, ky, atEdge, size, reach, tick],
+    [kx, ky, atEdge, held, size, reach, tick],
   );
 
   const knob = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: kx.value },
+      { translateY: ky.value },
+      { scale: 1 + 0.14 * held.value },
+    ],
+  }));
+  // Out at the rim the knob glows its brightest.
+  const glow = useAnimatedStyle(() => ({
+    opacity: 0.45 + 0.55 * Math.min(1, Math.hypot(kx.value, ky.value) / reach),
     transform: [{ translateX: kx.value }, { translateY: ky.value }],
   }));
+  // The tether: from the middle to the knob, turned towards it.
+  const tether = useAnimatedStyle(() => {
+    const length = Math.hypot(kx.value, ky.value);
+    return {
+      width: length,
+      opacity: Math.min(1, length / (reach * 0.3)) * 0.8,
+      transform: [{ rotate: `${Math.atan2(ky.value, kx.value)}rad` }],
+    };
+  });
 
   const press = (dx: number, dy: number) => {
     clearTimeout(nudge.current);
@@ -145,13 +172,50 @@ export function PersonaJoystick({
           else if (name === 'down') press(0, 1);
         }}
       >
+        {/* How far the knob can go. */}
         <View
           pointerEvents="none"
-          style={[styles.guideX, { top: size / 2, backgroundColor: palette.guide }]}
+          style={[
+            styles.ring,
+            {
+              width: reach * 2,
+              height: reach * 2,
+              borderRadius: reach,
+              left: size / 2 - reach - 1,
+              top: size / 2 - reach - 1,
+              borderColor: palette.guide,
+            },
+          ]}
         />
         <View
           pointerEvents="none"
-          style={[styles.guideY, { left: size / 2, backgroundColor: palette.guide }]}
+          style={[
+            styles.centre,
+            { left: size / 2 - 2.5, top: size / 2 - 2.5, backgroundColor: palette.guide },
+          ]}
+        />
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.tether,
+            { left: size / 2 - 1, top: size / 2 - 2, backgroundColor: palette.dotGlow },
+            tether,
+          ]}
+        />
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.knob,
+            {
+              width: knobSize,
+              height: knobSize,
+              borderRadius: knobSize / 2,
+              left: (size - knobSize) / 2 - 1,
+              top: (size - knobSize) / 2 - 1,
+              boxShadow: `0 0 ${knobSize * 1.1}px ${palette.dotGlow}`,
+            },
+            glow,
+          ]}
         />
         <Animated.View
           pointerEvents="none"
@@ -164,7 +228,7 @@ export function PersonaJoystick({
               left: (size - knobSize) / 2 - 1,
               top: (size - knobSize) / 2 - 1,
               backgroundColor: palette.dot,
-              boxShadow: `0 0 ${knobSize}px ${palette.dotGlow}`,
+              boxShadow: `0 ${knobSize * 0.08}px ${knobSize * 0.2}px rgba(0, 0, 0, 0.3), inset 0 ${knobSize * 0.12}px ${knobSize * 0.12}px rgba(255, 255, 255, 0.7)`,
             },
             knob,
           ]}
@@ -175,8 +239,14 @@ export function PersonaJoystick({
 }
 
 const styles = StyleSheet.create({
-  track: { borderWidth: StyleSheet.hairlineWidth * 2, borderCurve: 'continuous' },
-  guideX: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
-  guideY: { position: 'absolute', top: 0, bottom: 0, width: StyleSheet.hairlineWidth },
+  track: {
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderCurve: 'continuous',
+    // A shallow well.
+    boxShadow: 'inset 0 4px 12px rgba(0, 0, 0, 0.28)',
+  },
+  ring: { position: 'absolute', borderWidth: 1, borderStyle: 'dashed' },
+  centre: { position: 'absolute', width: 5, height: 5, borderRadius: 2.5 },
+  tether: { position: 'absolute', height: 2, borderRadius: 1, transformOrigin: 'left center' },
   knob: { position: 'absolute' },
 });
