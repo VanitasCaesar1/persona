@@ -1,0 +1,155 @@
+import { motion } from 'motion/react';
+import { EXPRESSION_NAMES, type PersonaExpression } from 'persona-avatar/web';
+import type { CSSProperties, ReactNode } from 'react';
+import { Eyes } from './eyes';
+
+/** The dial's measurements, in CSS pixels. */
+export const DIAL = {
+  size: 252,
+  /** The joystick in the middle. */
+  pad: 100,
+  /** From the centre to each expression. */
+  ring: 91,
+  /** The arc the ten expressions spread over, leaving a gap at the bottom for the follow switch. */
+  sweep: 296,
+} as const;
+
+const SPRING = { type: 'spring', stiffness: 260, damping: 26 } as const;
+
+/** Degrees clockwise from the top. */
+function angleOf(index: number) {
+  return -DIAL.sweep / 2 + (index * DIAL.sweep) / (EXPRESSION_NAMES.length - 1);
+}
+
+function place(angle: number, radius: number) {
+  const r = (angle * Math.PI) / 180;
+  return { x: Math.sin(r) * radius, y: -Math.cos(r) * radius };
+}
+
+/** Bezel ticks: a long one at each expression, short ones between, none across the gap. */
+const TICKS = (() => {
+  const out: { a: number; major: boolean }[] = [];
+  const step = DIAL.sweep / (EXPRESSION_NAMES.length - 1) / 4;
+  for (let a = -DIAL.sweep / 2; a <= DIAL.sweep / 2 + 0.01; a += step) {
+    const n = Math.round((a + DIAL.sweep / 2) / step);
+    out.push({ a, major: n % 4 === 0 });
+  }
+  return out;
+})();
+
+interface DialProps {
+  expression: PersonaExpression;
+  onPick: (name: PersonaExpression) => void;
+  follow: boolean;
+  onFollow: () => void;
+  /** The joystick, set in the middle. */
+  children: ReactNode;
+}
+
+/**
+ * The expression dial: the joystick in the middle, the ten expressions round the bezel like the
+ * hours on a watch, and a lit head that travels round to the one you pick.
+ */
+export function Dial({ expression, onPick, follow, onFollow, children }: DialProps) {
+  const half = DIAL.size / 2;
+  const active = Math.max(0, EXPRESSION_NAMES.indexOf(expression));
+  const angle = angleOf(active);
+  const followAt = place(180, DIAL.ring);
+
+  return (
+    <div className="dial" style={{ width: DIAL.size, height: DIAL.size }}>
+      <svg
+        className="dial-ticks"
+        viewBox={`${-half} ${-half} ${DIAL.size} ${DIAL.size}`}
+        width={DIAL.size}
+        height={DIAL.size}
+        aria-hidden
+      >
+        {TICKS.map(({ a, major }) => {
+          const from = place(a, half - 4);
+          const to = place(a, half - (major ? 10 : 7));
+          return (
+            <line
+              key={a}
+              x1={from.x}
+              y1={from.y}
+              x2={to.x}
+              y2={to.y}
+              className={major ? 'major' : undefined}
+            />
+          );
+        })}
+      </svg>
+
+      <motion.div
+        className="dial-marker"
+        initial={false}
+        animate={{ rotate: angle }}
+        transition={SPRING}
+        aria-hidden
+      >
+        <motion.span
+          className="dial-lit"
+          style={{ top: half - DIAL.ring - 23 }}
+          initial={false}
+          animate={{ rotate: -angle }}
+          transition={SPRING}
+        />
+      </motion.div>
+
+      <fieldset className="dial-faces" aria-label="Expression">
+        {EXPRESSION_NAMES.map((name, i) => {
+          const a = angleOf(i);
+          const at = place(a, DIAL.ring);
+          const label = place(a, 50);
+          return (
+            <button
+              key={name}
+              type="button"
+              className="dial-face"
+              aria-pressed={expression === name}
+              aria-label={name}
+              data-label={name}
+              style={
+                {
+                  left: half + at.x - 20,
+                  top: half + at.y - 20,
+                  '--lx': `${label.x}px`,
+                  '--ly': `${label.y}px`,
+                } as CSSProperties
+              }
+              onClick={() => onPick(name)}
+            >
+              <Eyes name={name} size={28} />
+            </button>
+          );
+        })}
+      </fieldset>
+
+      <button
+        type="button"
+        className="dial-face dial-follow"
+        aria-pressed={follow}
+        aria-label="Follow the cursor"
+        data-label={follow ? 'Following you' : 'Follow the cursor'}
+        style={
+          {
+            left: half + followAt.x - 16,
+            top: half + followAt.y - 16,
+            '--lx': '0px',
+            '--ly': '40px',
+          } as CSSProperties
+        }
+        onClick={onFollow}
+      >
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden>
+          <path d="M5.5 4 19 10.2l-6 1.9-2 6Z" fill="currentColor" />
+        </svg>
+      </button>
+
+      <div className="dial-pad" style={{ width: DIAL.pad, height: DIAL.pad }}>
+        {children}
+      </div>
+    </div>
+  );
+}

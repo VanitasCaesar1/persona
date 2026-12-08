@@ -1,30 +1,20 @@
+import { useMotionValue } from 'motion/react';
 import {
   darkPalette,
-  EXPRESSION_NAMES,
   lightPalette,
+  Persona,
   type PersonaExpression,
   type PersonaPalette,
 } from 'persona-avatar/web';
 import { useState } from 'react';
-import { Code, CopyCommand } from './code';
-import { Eyes } from './eyes';
+import { CopyCommand, Install } from './code';
+import { Faces } from './faces';
 import { Hero } from './hero';
+import { Notch } from './notch';
+import { Springs } from './springs';
 import { useScheme } from './theme';
 
 const REPO = 'https://github.com/VanitasCaesar1/persona';
-
-const HINTS: Record<PersonaExpression, string> = {
-  neutral: 'At rest',
-  happy: 'Eyes arch into smiles',
-  surprised: 'Eyes open wide',
-  sad: 'Lids fall at the outer corners',
-  annoyed: 'Lids slant to the nose',
-  sleepy: 'Heavy lids, slow pulse',
-  curious: 'One eye wide, head tilted',
-  thinking: 'Looks up and away',
-  listening: 'A soft, steady pulse',
-  speaking: 'Glows as it talks',
-};
 
 export function App() {
   const [scheme, toggleScheme] = useScheme();
@@ -42,45 +32,17 @@ export function App() {
         };
   const [expression, setExpression] = useState<PersonaExpression>('listening');
   const [auto, setAuto] = useState(true);
+  const still = useMotionValue(0);
+  const pick = (name: PersonaExpression) => {
+    setAuto(false);
+    setExpression(name);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
     <>
       <div className="veil" aria-hidden />
-      <header className="bar">
-        <a className="mark" href="#top">
-          <svg viewBox="0 0 64 64" width="22" height="22" aria-hidden>
-            <use href="#mark-head" />
-          </svg>
-          Persona
-        </a>
-        <nav>
-          <a href="#install">Install</a>
-          <a href="#api">API</a>
-          <a href={REPO}>GitHub</a>
-          <button
-            type="button"
-            className="icon"
-            onClick={toggleScheme}
-            aria-label={`Switch to ${scheme === 'dark' ? 'light' : 'dark'} mode`}
-          >
-            {scheme === 'dark' ? (
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
-                <circle cx="12" cy="12" r="4.2" fill="currentColor" />
-                <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                  <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
-                </g>
-              </svg>
-            ) : (
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
-                <path
-                  d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.4 8.4 0 1 0 10.6 10.6Z"
-                  fill="currentColor"
-                />
-              </svg>
-            )}
-          </button>
-        </nav>
-      </header>
+      <Notch repo={REPO} scheme={scheme} onToggleScheme={toggleScheme} />
 
       <main id="top">
         <Hero
@@ -94,13 +56,20 @@ export function App() {
 
         <section className="pitch" aria-labelledby="pitch">
           <h2 id="pitch">
-            Every AI ships the same glowing orb. <em>Give yours a face.</em>
+            Every AI ships the same glowing <span className="orb" aria-hidden /> orb.
+            <br />
+            <em>
+              Give yours a{' '}
+              <svg className="inline-face" viewBox="0 0 64 64" aria-hidden>
+                <use href="#mark-head" />
+              </svg>{' '}
+              face.
+            </em>
           </h2>
           <div className="pitch-side">
             <p>
-              A head that turns in real 3D, eyes that feel, a body that breathes. One joystick
-              steers it, ten expressions colour it, and it is drawn in code: no Rive file, no native
-              module.
+              A head that turns in real 3D, eyes that feel, a body that breathes. It is drawn in
+              code, so it ships inside your app: no Rive file, no native module, no video.
             </p>
             <CopyCommand command="npx expo install persona-avatar" />
             <div className="links">
@@ -114,59 +83,17 @@ export function App() {
           </div>
         </section>
 
-        <section className="moods" aria-labelledby="moods">
-          <h2 id="moods">Ten expressions</h2>
-          <p className="sub">
-            Each one blends into the next on a spring. Pick one and the face at the top takes it on.
-          </p>
-          <div className="grid">
-            {EXPRESSION_NAMES.map((name) => (
-              <button
-                key={name}
-                type="button"
-                className="mood"
-                aria-pressed={expression === name}
-                onClick={() => {
-                  setAuto(false);
-                  setExpression(name);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-              >
-                <Eyes name={name} size={44} />
-                <span className="name">{name}</span>
-                <span className="hint">{HINTS[name]}</span>
-              </button>
-            ))}
-          </div>
-        </section>
+        <Faces palette={palette} current={expression} onPick={pick} />
 
-        <section className="feel">
-          <article>
-            <h3>Eyes, head, body</h3>
-            <p>
-              Push the stick and the eyes arrive first, the head swings round a beat later with a
-              little overshoot, and the body leans last. Three springs, one input.
-            </p>
-          </article>
-          <article>
-            <h3>A real 3D head</h3>
-            <p>
-              The head is an egg turned and projected with perspective every frame. The eyes sit on
-              its surface, so they squash and slip round the edge as it turns.
-            </p>
-          </article>
-          <article>
-            <h3>Alive when idle</h3>
-            <p>
-              Left alone it floats, breathes and blinks, wrapped in a soft aura with motes of light
-              drifting past. Reduce motion stills all of it.
-            </p>
-          </article>
-        </section>
+        <Springs palette={palette} />
 
         <section id="install" className="install" aria-labelledby="install-title">
-          <h2 id="install-title">Install</h2>
-          <Code
+          <div className="section-head">
+            <h2 id="install-title">
+              In your app <em>in three steps.</em>
+            </h2>
+          </div>
+          <Install
             tabs={[
               {
                 label: 'React Native',
@@ -185,6 +112,13 @@ export function Assistant() {
     </>
   );
 }`,
+                note: (
+                  <>
+                    <code>Persona</code> only reads <code>x</code> and <code>y</code>, so a scroll,
+                    the gyroscope or your assistant's own state can drive it instead of the
+                    joystick. Wrap the app in <code>GestureHandlerRootView</code>. Runs in Expo Go.
+                  </>
+                ),
               },
               {
                 label: 'Web',
@@ -202,54 +136,65 @@ export function Assistant() {
     </>
   );
 }`,
+                note: (
+                  <>
+                    <code>Persona</code> only reads <code>x</code> and <code>y</code>: point them at
+                    the cursor, a scroll position or your assistant's state. The joystick takes
+                    arrow keys too.
+                  </>
+                ),
               },
             ]}
           />
-          <p className="note">
-            React Native needs a <code>GestureHandlerRootView</code> round the app.{' '}
-            <code>Persona</code> only reads <code>x</code> and <code>y</code>, so anything can steer
-            it: a scroll, a gyroscope, the cursor, your assistant's own state.
-          </p>
         </section>
 
         <section id="api" className="api" aria-labelledby="api-title">
-          <h2 id="api-title">API</h2>
-          <div className="table">
-            {[
+          <div className="section-head">
+            <h2 id="api-title">
+              <code className="title-code">&lt;Persona /&gt;</code>
+            </h2>
+          </div>
+          <div className="props">
+            {(
               [
-                'Persona',
-                'The character. x, y, expression, blinkLeft, blinkRight, size, idle, palette.',
-              ],
-              [
-                'PersonaJoystick',
-                'The pad and knob. Writes x and y. A haptic tick at the edge; arrow keys on the web.',
-              ],
-              ['PersonaStage', 'Both, in one card.'],
-              [
-                'EXPRESSIONS, mixFace',
-                'The ten built-in poses, and the blend between two. Start your own from EXPRESSIONS.neutral.',
-              ],
-              [
-                'lightPalette, darkPalette',
-                'Every colour, from the aura to the joystick. Pass a partial one as palette.',
-              ],
-            ].map(([name, what]) => (
-              <div className="tr" key={name}>
+                ['x, y', 'shared value', 'Where it looks, -1 to 1. Right and down are positive.'],
+                ['expression', 'name | FacePose', 'One of the ten, or a pose of your own.'],
+                ['blinkLeft, blinkRight', 'shared value', '0 open, 1 shut. Animate it to wink.'],
+                ['size', 'number', 'Width in points. The height follows.'],
+                ['idle', 'boolean', 'Float, breathe and blink when left alone. On by default.'],
+                ['palette', 'Partial<PersonaPalette>', 'Any colour, from the aura to the eyes.'],
+              ] as const
+            ).map(([name, type, what]) => (
+              <div className="prop" key={name}>
                 <code>{name}</code>
+                <span className="type">{type}</span>
                 <p>{what}</p>
               </div>
             ))}
           </div>
+          <p className="also">
+            Also exported: <code>PersonaJoystick</code> (the pad, with a haptic tick at the edge),{' '}
+            <code>PersonaStage</code> (both in one card), <code>EXPRESSIONS</code> and{' '}
+            <code>mixFace</code> (the poses and the blend between two), and{' '}
+            <code>lightPalette</code>, <code>darkPalette</code>.
+          </p>
         </section>
       </main>
 
       <footer>
-        <p>
-          MIT · Original design by <a href="https://x.com/alanomrv">alanomrv</a>, made in Rive (
-          <a href="https://x.com/alanomrv/status/2130294575193641092">the clip</a>). Persona
-          rebuilds it in code.
-        </p>
-        <a href={REPO}>github.com/VanitasCaesar1/persona</a>
+        <div className="footer-figure" aria-hidden>
+          <Persona x={still} y={still} expression="sleepy" size={150} palette={palette} />
+        </div>
+        <div className="footer-text">
+          <p>
+            Original design by <a href="https://x.com/alanomrv">alanomrv</a>, made in Rive (
+            <a href="https://x.com/alanomrv/status/2130294575193641092">the clip</a>). Persona
+            rebuilds it in code.
+          </p>
+          <p className="footer-meta">
+            MIT · <a href={REPO}>github.com/VanitasCaesar1/persona</a>
+          </p>
+        </div>
       </footer>
 
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>

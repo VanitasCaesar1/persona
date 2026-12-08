@@ -1,13 +1,12 @@
 import { AnimatePresence, animate, type MotionValue, motion, useMotionValue } from 'motion/react';
 import {
-  EXPRESSION_NAMES,
   Persona,
   type PersonaExpression,
   PersonaJoystick,
   type PersonaPalette,
 } from 'persona-avatar/web';
 import { useEffect, useRef, useState } from 'react';
-import { Eyes } from './eyes';
+import { DIAL, Dial } from './dial';
 
 /** What it says while nobody is steering: an assistant's day in five beats. */
 const SCRIPT: { expression: PersonaExpression; line: string; ms: number; speaks?: boolean }[] = [
@@ -63,7 +62,7 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
   useEffect(() => {
     const fit = () =>
       setSize(
-        Math.min(560, Math.round(window.innerWidth - 32), Math.round(window.innerHeight * 0.62)),
+        Math.min(560, Math.round(window.innerWidth - 32), Math.round(window.innerHeight * 0.56)),
       );
     fit();
     window.addEventListener('resize', fit);
@@ -151,83 +150,62 @@ export function Hero({ palette, pad, expression, onExpression, auto, onTakeOver 
       </div>
 
       <motion.div
-        className="dock"
+        className="controls"
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.25, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div onPointerDown={onTakeOver}>
-          <PersonaJoystick x={x} y={y} palette={pad} size={84} />
-        </div>
-        <fieldset className="moods-row" aria-label="Expression">
-          {EXPRESSION_NAMES.map((name) => (
-            <button
-              key={name}
-              type="button"
-              className="face-button"
-              aria-pressed={expression === name}
-              aria-label={name}
-              title={name}
-              onClick={() => {
-                onTakeOver();
-                onExpression(name);
-              }}
-            >
-              <Eyes name={name} />
-              <span>{name}</span>
-            </button>
-          ))}
-        </fieldset>
-        <div className="dock-end">
-          <button
-            type="button"
-            className="round follow"
-            aria-pressed={follow}
-            onClick={() => setFollow((on) => !on)}
-            title={follow ? 'Stop following the cursor' : 'Follow the cursor'}
-            aria-label="Follow the cursor"
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
-              <path d="M5 3.5 19 10l-6.2 1.8L10.9 18Z" fill="currentColor" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="round"
-            onClick={() => wink(blinkLeft)}
-            title="Wink left"
-            aria-label="Wink left"
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
-              <path
-                d="M4 13c2.2-2.4 5-2.4 7 0"
-                stroke="currentColor"
-                strokeWidth="2"
-                fill="none"
-                strokeLinecap="round"
-              />
-              <ellipse cx="17" cy="12" rx="2.6" ry="3.4" fill="currentColor" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="round"
-            onClick={() => wink(blinkRight)}
-            title="Wink right"
-            aria-label="Wink right"
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
-              <ellipse cx="7" cy="12" rx="2.6" ry="3.4" fill="currentColor" />
-              <path
-                d="M13 13c2.2-2.4 5-2.4 7 0"
-                stroke="currentColor"
-                strokeWidth="2"
-                fill="none"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-        </div>
+        <button
+          type="button"
+          className="wink"
+          onClick={() => wink(blinkLeft)}
+          data-label="Wink left"
+          aria-label="Wink left"
+        >
+          <svg viewBox="0 0 28 20" width="26" height="19" aria-hidden>
+            <path
+              d="M3.5 11.5c2.6-2.8 6-2.8 8.6 0"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              fill="none"
+              strokeLinecap="round"
+            />
+            <ellipse cx="20.5" cy="10" rx="3.2" ry="4.4" fill="currentColor" />
+          </svg>
+        </button>
+
+        <Dial
+          expression={expression}
+          onPick={(name) => {
+            onTakeOver();
+            onExpression(name);
+          }}
+          follow={follow}
+          onFollow={() => setFollow((on) => !on)}
+        >
+          <div onPointerDown={onTakeOver}>
+            <PersonaJoystick x={x} y={y} palette={pad} size={DIAL.pad} />
+          </div>
+        </Dial>
+
+        <button
+          type="button"
+          className="wink"
+          onClick={() => wink(blinkRight)}
+          data-label="Wink right"
+          aria-label="Wink right"
+        >
+          <svg viewBox="0 0 28 20" width="26" height="19" aria-hidden>
+            <ellipse cx="7.5" cy="10" rx="3.2" ry="4.4" fill="currentColor" />
+            <path
+              d="M15.9 11.5c2.6-2.8 6-2.8 8.6 0"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              fill="none"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
       </motion.div>
     </section>
   );
